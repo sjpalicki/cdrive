@@ -17,6 +17,11 @@
 #include <limits>
 #include <sys/types.h>
 
+#if defined(__ANDROID__)
+#include <algorithm>
+#include <sys/stat.h>
+#endif
+
 #include "audio/disk_noise.h"
 #include "dos.h"
 #include "dos_mscdex.h"
@@ -395,6 +400,20 @@ bool localDrive::FindNext(DOS_DTA& dta)
 			upcase(find_name);
 		}
 
+#if defined(__ANDROID__)
+		// Opening every file is slow in folders picked with the Storage
+		// Access Framework, while stat() is answered from the directory
+		// listing
+		struct stat file_info = {};
+		struct tm datetime    = {};
+		if (stat(temp_name, &file_info) == 0 &&
+		    cross::localtime_r(&file_info.st_mtime, &datetime)) {
+			find_date = DOS_PackDate(datetime);
+			find_time = DOS_PackTime(datetime);
+			find_size = static_cast<uint32_t>(std::min<off_t>(
+			        file_info.st_size, std::numeric_limits<uint32_t>::max()));
+		}
+#else
 		const auto handle = open_native_file(temp_name, false);
 		if (handle != InvalidNativeFileHandle) {
 			const auto time = get_dos_file_time(handle);
@@ -403,6 +422,7 @@ bool localDrive::FindNext(DOS_DTA& dta)
 			find_size = local_drive_get_file_size(handle);
 			close_native_file(handle);
 		}
+#endif
 		dta.SetResult(find_name,
 		              find_size,
 		              find_date,

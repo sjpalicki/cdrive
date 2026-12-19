@@ -83,9 +83,6 @@ const vec3 rgbw  = vec3(14.352, 28.176, 5.472);
 
 const vec4 eq_threshold = vec4(15.0, 15.0, 15.0, 15.0);
 
-vec4 delta   = vec4(1.0/XBR_SCALE, 1.0/XBR_SCALE, 1.0/XBR_SCALE, 1.0/XBR_SCALE);
-vec4 delta_l = vec4(0.5/XBR_SCALE, 1.0/XBR_SCALE, 0.5/XBR_SCALE, 1.0/XBR_SCALE);
-vec4 delta_u = delta_l.yxwz;
 
 const  vec4 Ao = vec4( 1.0, -1.0, -1.0, 1.0 );
 const  vec4 Bo = vec4( 1.0,  1.0, -1.0,-1.0 );
@@ -265,10 +262,10 @@ void main()
 	interp_restriction_lv2_up.z   = ((e.z!=c.z) && (b.z!=c.z));
 	interp_restriction_lv2_up.w   = ((e.w!=c.w) && (b.w!=c.w));
 
-	vec4 fx45i = saturate((fx      + delta  -Co - Ci)/(2*delta ));
-	vec4 fx45  = saturate((fx      + delta  -Co     )/(2*delta ));
-	vec4 fx30  = saturate((fx_left + deltaL -Cx     )/(2*deltaL));
-	vec4 fx60  = saturate((fx_up   + deltaU -Cy     )/(2*deltaU));
+	vec4 fx45i = saturate((fx      + delta  -Co - Ci)/(2.0*delta ));
+	vec4 fx45  = saturate((fx      + delta  -Co     )/(2.0*delta ));
+	vec4 fx30  = saturate((fx_left + deltaL -Cx     )/(2.0*deltaL));
+	vec4 fx60  = saturate((fx_up   + deltaU -Cy     )/(2.0*deltaU));
 
 	vec4 wd1 = weighted_distance( e, c, g, i, h5, f4, h, f);
 	vec4 wd2 = weighted_distance( h, d, i5, f, i4, b, e, i);

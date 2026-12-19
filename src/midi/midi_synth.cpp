@@ -3,6 +3,10 @@
 
 #include "private/midi_synth.h"
 
+#if defined(__ANDROID__)
+#include <SDL3/SDL_thread.h>
+#endif
+
 #include "hardware/pic.h"
 #include "misc/support.h"
 #include "utils/math_utils.h"
@@ -20,7 +24,15 @@ void MidiSynth::StartRenderer(const int sample_rate_hz, const char* thread_name)
 	// Double the baseline PCM prebuffer because MIDI is demanding and
 	// bursty. The mixer's default of ~20 ms becomes 40 ms here, which gives
 	// slower systems a better chance to keep up.
-	const auto render_ahead_ms = MIXER_GetPreBufferMs() * 2;
+#if defined(__ANDROID__)
+	// A single mixer callback takes half of that on Android, where the
+	// audio device picks the block size, and mobile CPUs leave the
+	// renderer less headroom, so render further ahead.
+	constexpr auto RenderAheadFactor = 4;
+#else
+	constexpr auto RenderAheadFactor = 2;
+#endif
+	const auto render_ahead_ms = MIXER_GetPreBufferMs() * RenderAheadFactor;
 	const auto audio_frames_per_ms = iround(sample_rate_hz / MillisInSecond);
 
 	audio_frame_fifo.Resize(
@@ -35,6 +47,11 @@ void MidiSynth::StartRenderer(const int sample_rate_hz, const char* thread_name)
 // Keep the FIFO populated with freshly rendered buffers
 void MidiSynth::Render()
 {
+#if defined(__ANDROID__)
+	// Keeps the renderer on the fast cores and ahead of background work;
+	// without it, demanding synths fall behind now and then
+	SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
+#endif
 	while (work_fifo.IsRunning()) {
 		if (pauser.ParkIfPaused(audio_frame_fifo)) {
 			continue;

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Follows the system light or dark mode; uses the wallpaper colours
+         on Android 12 and later -->
+    <style name="LauncherTheme" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="EmulatorTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
+</resources>

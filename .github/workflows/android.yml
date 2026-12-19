@@ -1,0 +1,207 @@
+name: Android builds
+permissions: read-all
+
+# Pushing a tag such as "android-v0.84.0-1" publishes a GitHub Release with
+# the APK signed with the release key from the repository secrets.
+#
+# Tests:
+#   - smoke tests, in the build job: GLSL ES 3.20 shader validation
+#     (android/scripts/check-shaders.sh), JVM unit tests (android/app/src/test)
+#     and Android lint run before the slow native build, and the built APK is
+#     checked without a device (android/scripts/check-apk.sh)
+#   - the full suite, in the test job: the instrumented tests
+#     (android/app/src/androidTest) run on an Android emulator; releases wait
+#     for both jobs to pass
+on:
+  push:
+    branches:
+      - android
+      - 'android-**'
+      - dev
+    tags:
+      - 'android-v*'
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - 'website/**'
+  pull_request:
+    branches:
+      - dev
+      - android
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - 'website/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_android:
+    name:    Android arm64 APK
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+          cache-dependency-path: 'android/**/*.gradle*'
+
+      - name: Validate GLSL ES 3.20 shaders
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends glslang-tools
+          android/scripts/check-shaders.sh
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+
+      - name: Run unit tests and lint
+        working-directory: android
+        run: ./gradlew --no-daemon testReleaseUnitTest lintRelease
+
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
+        with:
+          name_os: android
+          arch:    arm64
+
+      - name: Export NDK path
+        run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Set up the release key
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The ANDROID_KEYSTORE_BASE64 secret is not set"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION_ARGS=""
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            VERSION_ARGS="-PversionName=${REF_NAME#android-v} -PversionCode=${{ github.run_number }}"
+          fi
+          ./gradlew --no-daemon assembleRelease assembleReleaseAndroidTest $VERSION_ARGS
+          mkdir -p ../dist ../dist-tests
+          cp app/build/outputs/apk/release/app-release.apk "../dist/cdrive-android-arm64-${REF_NAME//\//-}.apk"
+          cp app/build/outputs/apk/androidTest/release/app-release-androidTest.apk ../dist-tests/
+
+      - name: Smoke test the APK
+        run: android/scripts/check-apk.sh dist/*.apk
+
+      - name: Upload unit test and lint reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-and-lint-reports
+          path: |
+            android/app/build/reports/tests/
+            android/app/build/reports/lint-results-*.html
+            android/app/build/reports/lint-results-*.xml
+          if-no-files-found: ignore
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: cdrive-android-arm64
+          path: dist/*.apk
+
+      - name: Upload instrumented tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: cdrive-android-tests
+          path: dist-tests/*.apk
+
+  test_android:
+    name:    Instrumented tests
+    needs:   build_android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Android 11 is the first x86_64 system image that runs arm64 apps,
+      # through its ARM translation
+      API_LEVEL: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download APK
+        uses: actions/download-artifact@v8
+        with:
+          name: cdrive-android-arm64
+          path: dist
+
+      - name: Download instrumented tests
+        uses: actions/download-artifact@v8
+        with:
+          name: cdrive-android-tests
+          path: dist-tests
+
+      - name: Run instrumented tests on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: android/scripts/run-instrumented-tests.sh dist/*.apk dist-tests/*.apk
+
+  publish_release:
+    name:    Publish release
+    if:      startsWith(github.ref, 'refs/tags/android-v')
+    needs:   [build_android, test_android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@v8
+        with:
+          name: cdrive-android-arm64
+          path: dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        # The release may already exist when it was created on GitHub
+        # together with its tag; then the APK is added to it
+        run: |
+          if gh release view "$TAG" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" dist/*.apk \
+              --repo "${{ github.repository }}" \
+              --title "${TAG#android-}" \
+              --notes "CDrive: DOS Emulator for Android. Built on DOSBox Staging. Install the APK on an arm64 Android 10+ device."
+          fi

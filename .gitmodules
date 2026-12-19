@@ -1,0 +1,3 @@
+[submodule "android/third-party/Nuked-SC55-CLAP"]
+	path = android/third-party/Nuked-SC55-CLAP
+	url = https://github.com/johnnovak/Nuked-SC55-CLAP.git

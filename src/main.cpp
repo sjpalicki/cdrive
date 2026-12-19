@@ -594,8 +594,17 @@ static void wait_for_pid(const int wait_pid)
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#if defined(__ANDROID__)
+#include "platform/android/android.h"
+#include "platform/android/controller.h"
+#endif
+
 int main(int argc, char* argv[])
 {
+#if defined(__ANDROID__)
+	Android::Init();
+#endif
+
 	// Ensure we perform SDL cleanup and restore console settings at exit
 	atexit(quit_func);
 
@@ -705,6 +714,13 @@ int main(int argc, char* argv[])
 		// Handle configuration settings passed with `--set` commands
 		// from the CLI.
 		handle_cli_set_commands(arguments->set);
+
+#if defined(__ANDROID__)
+		// Apply the controller's Bindings/Joystick mode after configs
+		// and CLI overrides have been loaded, so switching modes in-game
+		// can restore the configured joystick type immediately
+		Android::Controller::SyncJoystickConfig();
+#endif
 
 		// After processing the configs and the `--set` commands from
 		// the CLI, we know whether we need to write a log (`log_mode`

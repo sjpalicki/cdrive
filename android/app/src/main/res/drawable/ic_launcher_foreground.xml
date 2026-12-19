@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "C:\>" prompt and its cursor, drawn as pixels 2.1 wide and 2.8
+     tall inside the adaptive icon's safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M25.65,44.2h8.4v2.8h-8.4zM23.55,47h4.2v2.8h-4.2z
+                          M31.95,47h4.2v2.8h-4.2zM23.55,49.8h4.2v2.8h-4.2z
+                          M23.55,52.6h4.2v2.8h-4.2zM23.55,55.4h4.2v2.8h-4.2z
+                          M23.55,58.2h4.2v2.8h-4.2zM31.95,58.2h4.2v2.8h-4.2z
+                          M25.65,61h8.4v2.8h-8.4zM38.25,47h4.2v2.8h-4.2z
+                          M38.25,49.8h4.2v2.8h-4.2zM38.25,55.4h4.2v2.8h-4.2z
+                          M38.25,58.2h4.2v2.8h-4.2zM44.55,44.2h4.2v2.8h-4.2z
+                          M44.55,47h4.2v2.8h-4.2zM46.65,49.8h4.2v2.8h-4.2z
+                          M48.75,52.6h4.2v2.8h-4.2zM50.85,55.4h4.2v2.8h-4.2z
+                          M52.95,58.2h4.2v2.8h-4.2zM52.95,61h4.2v2.8h-4.2z
+                          M59.25,44.2h4.2v2.8h-4.2zM61.35,47h4.2v2.8h-4.2z
+                          M63.45,49.8h4.2v2.8h-4.2zM65.55,52.6h4.2v2.8h-4.2z
+                          M63.45,55.4h4.2v2.8h-4.2zM61.35,58.2h4.2v2.8h-4.2z
+                          M59.25,61h4.2v2.8h-4.2z" />
+    <path
+        android:fillColor="#FFFF55"
+        android:pathData="M71.85,58.2h12.6v5.6h-12.6z" />
+</vector>

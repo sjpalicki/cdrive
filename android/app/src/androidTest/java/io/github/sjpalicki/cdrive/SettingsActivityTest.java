@@ -1,0 +1,50 @@
+// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package io.github.sjpalicki.cdrive;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.junit.Assert.assertTrue;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+@RunWith(AndroidJUnit4.class)
+public class SettingsActivityTest {
+
+    @Before
+    public void setUp() {
+        AppState.reset();
+    }
+
+    @Test
+    public void showsTheSettings() {
+        try (ActivityScenario<SettingsActivity> scenario =
+                     ActivityScenario.launch(SettingsActivity.class)) {
+            onView(withId(R.id.settings_list)).check(matches(isDisplayed()));
+            onView(withText(R.string.settings_controller)).check(matches(isDisplayed()));
+            onView(withText(R.string.settings_touch)).check(matches(isDisplayed()));
+            onView(withText(R.string.no_folder_chosen)).check(matches(isDisplayed()));
+        }
+    }
+
+    @Test
+    public void choosingTabletModeSavesIt() {
+        try (ActivityScenario<SettingsActivity> scenario =
+                     ActivityScenario.launch(SettingsActivity.class)) {
+            onView(withText(R.string.settings_touch)).perform(click());
+            onView(withText(R.string.touch_tablet_description)).perform(click());
+            onView(withText(R.string.touch_tablet)).check(matches(isDisplayed()));
+        }
+        assertTrue(TouchSettings.isTabletMode(AppState.context()));
+    }
+}

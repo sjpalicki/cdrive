@@ -550,8 +550,17 @@ public:
 		JOYSTICK_ParseConfiguredType();
 
 		// Does the user want joysticks to be entirely disabled, both in SDL and DOS?
-		if (joytype == JOY_DISABLED)
+		if (joytype == JOY_DISABLED) {
+			for (auto& s : stick) {
+				s.enabled           = false;
+				s.is_visible_to_dos = false;
+				s.xpos              = 0.0;
+				s.ypos              = 0.0;
+				s.button[0]         = false;
+				s.button[1]         = false;
+			}
 			return;
+		}
 
 		// Get and apply configuration settings
 		autofire = section.GetBool("autofire");

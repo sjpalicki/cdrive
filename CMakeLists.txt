@@ -172,6 +172,9 @@ elseif (APPLE)
   set(DOSBOX_PLATFORM_MACOS ON)
   set(MACOSX ON)
 
+elseif (ANDROID)
+  set(DOSBOX_PLATFORM_ANDROID ON)
+
 elseif (LINUX)
   set(DOSBOX_PLATFORM_LINUX ON)
 
@@ -231,16 +234,18 @@ set(CMAKE_COLOR_DIAGNOSTICS ON)
 
 find_package(Git)
 
-if (Git_FOUND)
-  execute_process(
-    COMMAND ${GIT_EXECUTABLE} rev-parse --short=5 HEAD
-    WORKING_DIRECTORY         ${CMAKE_CURRENT_LIST_DIR}
-    OUTPUT_VARIABLE           BUILD_GIT_HASH
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-  )
-else()
-  set(BUILD_GIT_HASH "?")
-endif()
+# The Git hash of the build is looked up on every build, so that it stays
+# correct after new commits without reconfiguring the project
+add_custom_target(build_git_hash
+  COMMAND ${CMAKE_COMMAND}
+          -DGIT_EXECUTABLE=${GIT_EXECUTABLE}
+          -DSOURCE_DIR=${CMAKE_CURRENT_LIST_DIR}
+          -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/include/build_git_hash.h
+          -P ${CMAKE_CURRENT_LIST_DIR}/cmake/write_git_hash.cmake
+  BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/include/build_git_hash.h
+  COMMENT "Looking up the Git hash of the build"
+  VERBATIM
+)
 
 check_include_file("unistd.h" HAS_UNISTD)
 if (NOT HAS_UNISTD)
@@ -366,7 +371,7 @@ option(OPT_XINPUT
 )
 
 # ManyMouse
-if (OPT_MANYMOUSE)
+if (OPT_MANYMOUSE AND NOT DOSBOX_PLATFORM_ANDROID)
   if (NOT HAVE_FD_ZERO)
     message(WARNING "ManyMouse requires FD_ZERO support")
 
@@ -490,7 +495,11 @@ find_package(SDL3 REQUIRED CONFIG REQUIRED COMPONENTS SDL3)
 find_package(SDL3_image CONFIG REQUIRED)
 find_package(iir REQUIRED)
 find_package(PNG REQUIRED)
-find_package(OpenGL REQUIRED)
+# Android uses OpenGL ES through SDL's EGL context; the functions are loaded
+# at runtime
+if (C_OPENGL AND NOT DOSBOX_PLATFORM_ANDROID)
+  find_package(OpenGL REQUIRED)
+endif()
 find_package(FluidSynth REQUIRED CONFIG)
 if (C_ALSA)
   find_package(ALSA REQUIRED)
@@ -499,7 +508,15 @@ endif()
 # SpeexDSP: vcpkg has no cmake config, only a .pc file
 pkg_check_modules(SPEEXDSP REQUIRED IMPORTED_TARGET speexdsp)
 
-add_executable(dosbox src/main.cpp src/dosbox.cpp)
+if (DOSBOX_PLATFORM_ANDROID)
+  # SDLActivity loads the program as a shared library named "main"
+  add_library(dosbox SHARED src/main.cpp src/dosbox.cpp)
+  set_target_properties(dosbox PROPERTIES OUTPUT_NAME main)
+else()
+  add_executable(dosbox src/main.cpp src/dosbox.cpp)
+endif()
+add_dependencies(dosbox build_git_hash)
+
 if (OPT_DEBUGGER)
   set_target_properties(dosbox PROPERTIES OUTPUT_NAME dosbox_with_debugger)
 endif()

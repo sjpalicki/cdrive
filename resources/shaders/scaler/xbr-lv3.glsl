@@ -280,8 +280,8 @@ void main()
 	vec4 maximo = max(max(max(final15, final75),max(final30, final60)), final45);
 
 	// Just to get rid of the uninitialised warnings
-	blend1 = 0;
-	blend2 = 0;
+	blend1 = 0.0;
+	blend2 = 0.0;
 	pix1 = vec3(0);
 	pix2 = vec3(0);
 

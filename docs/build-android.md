@@ -1,0 +1,178 @@
+# Building for Android
+
+The Android build produces the CDrive APK for 64-bit ARM devices
+(`arm64-v8a`) running Android 10 or later. It uses Gradle for the app and
+CMake with vcpkg for the emulator itself, which is built as a shared library
+(`libmain.so`) and started by SDL's `SDLActivity`.
+
+## Requirements
+
+- JDK 17 or later
+- Android SDK with platform 35, build tools 35.0.0 and CMake 3.31.6
+- Android NDK 28.2.13676358
+- A vcpkg checkout
+
+Install the SDK packages with `sdkmanager`:
+
+``` shell
+sdkmanager "platforms;android-35" "build-tools;35.0.0" \
+           "ndk;28.2.13676358" "cmake;3.31.6"
+```
+
+## Building
+
+The Nuked SC-55 plugin is a Git submodule; fetch it first:
+
+``` shell
+git submodule update --init
+```
+
+Point the build at the NDK and vcpkg, then run Gradle from the `android`
+directory:
+
+``` shell
+export ANDROID_HOME=$HOME/Android/Sdk
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358
+export VCPKG_ROOT=$HOME/vcpkg
+
+cd android
+./gradlew assembleDebug
+```
+
+The first build compiles all the dependencies with vcpkg and takes a while.
+The APK is written to `android/app/build/outputs/apk/debug/`.
+
+Install it on a device with USB debugging enabled:
+
+``` shell
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb logcat -s DOSBox SDL
+```
+
+## Testing
+
+The tests come in four parts, which CI runs on every push, pull request and
+release tag (see `.github/workflows/android.yml`):
+
+- Shader validation checks that every bundled GLSL shader in
+  `resources/shaders/` compiles as both a vertex and fragment shader under
+  GLSL ES 3.20 (needs `glslang-tools`).
+
+  ``` shell
+  android/scripts/check-shaders.sh
+  ```
+
+- Unit tests (`android/app/src/test`) run on the JVM and need no device,
+  NDK or vcpkg checkout. They cover the controller bindings file, the
+  Storage Access Framework path handling, DOSBox's command line, the library
+  entries, and that every key name the launcher and the on-screen keyboard
+  send is known to `src/platform/android/controller.cpp`.
+
+  ``` shell
+  ./gradlew testReleaseUnitTest
+  ```
+
+- The APK smoke test checks a built APK without a device: its v2+ signature,
+  declared permissions (no broad storage permissions), native libraries and
+  resources, 16 KB ELF page alignment, Java-to-native and native-to-Java JNI
+  entries, and that the native libraries only need libraries Android
+  provides.
+
+  ``` shell
+  ./gradlew assembleRelease
+  scripts/check-apk.sh app/build/outputs/apk/release/app-release.apk
+  ```
+
+- Instrumented tests (`android/app/src/androidTest`) run on a device or an
+  emulator. They start the launcher, settings and controller screens, check
+  that the settings they save are read back, and load the native libraries.
+  They run against the release build, so the native code is built only once.
+
+  ``` shell
+  ./gradlew assembleRelease assembleReleaseAndroidTest
+  scripts/run-instrumented-tests.sh \
+      app/build/outputs/apk/release/app-release.apk \
+      app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+  ```
+
+  The app is arm64-only; in CI, the tests run on an Android 11 x86_64
+  emulator, which runs arm64 code through its ARM translation.
+
+## How the app works
+
+- On first start, the app asks for a CDrive folder and creates three folders
+  in it: `Config`, which holds the same files as DOSBox's config folder on
+  Windows (`dosbox-staging.conf`, the mapper file, `mt32-roms`,
+  `soundcanvas-roms`, `soundfonts`, `plugins`, `shaders`, `webserver`),
+  `Applications`, the default place for DOS games and programs, and
+  `Captures`, for screenshots and audio/video recordings. DOSBox writes its
+  config files on the first run.
+- Folders are picked with the Storage Access Framework, so the app needs no
+  storage permission. DOSBox sees a picked folder as a virtual path
+  (`/saf/0`); `src/platform/android/saf_fs.cpp` wraps the C library's file
+  functions at link time and sends calls on these paths to `SafBridge.java`.
+- DOSBox reads its config from the app's private storage. The launcher copies
+  changes between it and the `Config` folder before DOSBox starts and when the
+  launcher is shown again.
+- The main screen lists your applications. Each has a name, a folder (mounted
+  as drive C:), an optional icon (the first `.ico` file in the folder by
+  default), and config files, which are loaded in the order they were added.
+- The bundled resources are copied to the app's private storage when the app is
+  first started or updated.
+- The back button, or Select and Start pressed together on a controller, opens
+  a menu with the on-screen keyboard, pause, the controller settings (only
+  when a controller is connected), the key mapper, back to the library and
+  quit the app. DOSBox runs in its own process (`:dosbox`), so going back to
+  the library ends only the emulator.
+- The Controller screen (in the launcher's settings and the in-game menu)
+  binds each controller button to a key or a mouse button, and the d-pad and
+  sticks to mouse movement, the arrow keys or W A S D. By default A is Enter,
+  B is Esc, X is Tab, Y is Space, the left stick moves the mouse, the d-pad
+  is the arrow keys, RB is the left mouse button and LB the right one. A
+  slider sets how fast a stick moves the mouse (1 to 100%, 25% by default;
+  every 20 steps double the speed), and small stick movements give fine
+  control. The d-pad can also act as four separate buttons with a binding
+  each, and each trigger can repeat its key or mouse button while held, from
+  2 to 15 times a second depending on how far it is pressed. The bindings
+  are saved to `controller.cfg` in the app's private
+  storage, and DOSBox's joystick emulation is turned off while they are in
+  use; the screen can switch back to the joystick emulation instead. The
+  bindings can be saved to and loaded from a file, by default in `Config/`.
+  The first controller connected (on a handheld, the built-in one) is player
+  1 and the second is player 2, with its own bindings (`p2.` lines in the
+  file; player 2 starts with player 1's bindings). In joystick mode the
+  second controller is DOS joystick 2.
+- The on-screen keyboard is the app's own (`PcKeyboardView.java`), laid out
+  like the Windows "Traditional" on-screen keyboard, with a numeric keypad
+  toggle. It sends key presses straight to the emulated keyboard (by the key
+  names of the controller bindings), so keys can be held. Tapping Shift,
+  Ctrl, Alt or Win keeps it down until the next key; holding it works as
+  usual. Its opacity is set in the settings; its position and keypad toggle
+  are remembered.
+- The touchscreen works like a laptop touchpad: drag one finger to move the
+  mouse, tap to left-click, hold one finger and tap a second one to
+  right-click, tap and then touch again and move to drag with the left button
+  held, and tap with three fingers to show or hide the on-screen keyboard.
+  In tablet mode (Settings › Touchscreen, saved to `touch.cfg` in the app's
+  private storage) the cursor jumps to the finger instead. A stylus is an
+  absolute mouse: SDL turns its tip into the left button, its side button
+  into the right one and hovering into mouse movement.
+  A real mouse and keyboard work as usual; `mouse_capture` defaults to
+  `seamless`.
+- The OpenGL renderer (`output = opengl`, the default) runs on OpenGL ES 3.2,
+  with the shaders compiled as GLSL ES 3.20. If the device can't create an
+  OpenGL ES 3.2 context, DOSBox falls back to the `texture` output.
+
+## Releases
+
+Pushing a tag named `android-v<version>`, for example `android-v0.84.0-1`,
+builds the APK and publishes it as a GitHub Release. The release is signed with
+the key stored in these repository secrets:
+
+- `ANDROID_KEYSTORE_BASE64`: the keystore file, base64-encoded
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+Local builds use the same key when `ANDROID_KEYSTORE_FILE` and the other three
+variables are set, and the debug key otherwise.

@@ -1,0 +1,185 @@
+// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package io.github.sjpalicki.cdrive;
+
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.Log;
+import android.widget.LinearLayout;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.color.DynamicColors;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
+
+
+// The app's settings. Actions that start DOSBox or close the app are handed
+// back to LauncherActivity as the result.
+public class SettingsActivity extends AppCompatActivity {
+
+    private static final String TAG = LogTags.DOSBOX;
+
+    static final String EXTRA_ACTION = "action";
+    static final String ACTION_RUN_PROMPT = "run_prompt";
+    static final String ACTION_RUN_MAPPER = "run_mapper";
+    static final String ACTION_QUIT = "quit";
+
+    private static final String SOURCE_URL = "https://github.com/sjpalicki/dosbox-staging";
+
+    // The touch modes in the order of the choices
+    private static final int TOUCHPAD_MODE_INDEX = 0;
+    private static final int TABLET_MODE_INDEX = 1;
+
+    private BackgroundRunner background;
+
+    private LinearLayout list;
+    private ActivityResultLauncher<Uri> pickRootFolder;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        DynamicColors.applyToActivityIfAvailable(this);
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_settings);
+
+        final MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        toolbar.setNavigationOnClickListener(v -> finish());
+
+        list = findViewById(R.id.settings_list);
+        background = new BackgroundRunner(findViewById(R.id.progress));
+        pickRootFolder = registerForActivityResult(
+                new ActivityResultContracts.OpenDocumentTree(), this::onRootFolderPicked);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Summaries can change on the controller screen
+        refresh();
+    }
+
+    @Override
+    protected void onDestroy() {
+        background.shutdown();
+        super.onDestroy();
+    }
+
+    private void refresh() {
+        list.removeAllViews();
+
+        SettingRows.addHeader(list, R.string.settings_storage);
+        final Uri root = DosboxFolder.get(this);
+        SettingRows.addRow(list, R.drawable.ic_folder, getString(R.string.settings_folder_title),
+                           (root != null) ? StorageNames.describeTree(this, root)
+                                          : getString(R.string.no_folder_chosen),
+                           v -> pickRootFolder.launch(root));
+
+        SettingRows.addHeader(list, R.string.settings_input);
+        final boolean usesJoystick = ControllerBindings.load(this).usesJoystick();
+        SettingRows.addRow(list, R.drawable.ic_gamepad, getString(R.string.settings_controller),
+                           getString(usesJoystick ? R.string.settings_controller_joystick
+                                                  : R.string.settings_controller_bindings),
+                           v -> startActivity(new Intent(this, ControllerActivity.class)));
+        SettingRows.addRow(list, R.drawable.ic_touch, getString(R.string.settings_touch),
+                           getString(TouchSettings.isTabletMode(this) ? R.string.touch_tablet
+                                                                      : R.string.touch_touchpad),
+                           v -> chooseTouchMode());
+        SettingRows.addRow(list, R.drawable.ic_keyboard, getString(R.string.settings_keyboard),
+                           getString(R.string.settings_keyboard_opacity,
+                                     PcKeyboardView.opacity(this)),
+                           v -> chooseKeyboardOpacity());
+        SettingRows.addRow(list, R.drawable.ic_tune, getString(R.string.menu_mapper_advanced),
+                           getString(R.string.settings_mapper_summary),
+                           v -> finishWith(ACTION_RUN_MAPPER));
+
+        SettingRows.addHeader(list, R.string.settings_dosbox);
+        SettingRows.addRow(list, R.drawable.ic_terminal,
+                           getString(R.string.settings_dosbox_prompt), null,
+                           v -> finishWith(ACTION_RUN_PROMPT));
+        SettingRows.addRow(list, R.drawable.ic_info, getString(R.string.settings_about_title),
+                           getString(R.string.settings_version, versionName()),
+                           v -> showAbout());
+        SettingRows.addRow(list, R.drawable.ic_power, getString(R.string.menu_quit_app), null,
+                           v -> finishWith(ACTION_QUIT));
+    }
+
+    private void finishWith(String action) {
+        setResult(RESULT_OK, new Intent().putExtra(EXTRA_ACTION, action));
+        finish();
+    }
+
+    private void chooseTouchMode() {
+        final String[] labels = new String[2];
+        labels[TOUCHPAD_MODE_INDEX] = getString(R.string.touch_touchpad_description);
+        labels[TABLET_MODE_INDEX] = getString(R.string.touch_tablet_description);
+        final int checked = TouchSettings.isTabletMode(this) ? TABLET_MODE_INDEX
+                                                             : TOUCHPAD_MODE_INDEX;
+        Dialogs.showSingleChoice(this, R.string.settings_touch, labels, checked, which -> {
+            TouchSettings.setTabletMode(this, which == TABLET_MODE_INDEX);
+            refresh();
+        });
+    }
+
+    private void chooseKeyboardOpacity() {
+        final int[] values = PcKeyboardView.OPACITY_CHOICES;
+        final String[] labels = new String[values.length];
+        int checked = -1;
+        for (int i = 0; i < values.length; ++i) {
+            labels[i] = values[i] + "%";
+            if (values[i] == PcKeyboardView.opacity(this)) {
+                checked = i;
+            }
+        }
+        Dialogs.showSingleChoice(this, R.string.settings_keyboard_opacity_title, labels, checked,
+                                 which -> {
+            PcKeyboardView.setOpacity(this, values[which]);
+            refresh();
+        });
+    }
+
+    private void onRootFolderPicked(Uri treeUri) {
+        if (treeUri == null) {
+            return;
+        }
+        if (!StorageNames.isSupported(treeUri)) {
+            showMessage(R.string.unsupported_folder);
+            return;
+        }
+        background.run(() -> DosboxFolder.setUp(this, treeUri), success -> {
+            if (!Boolean.TRUE.equals(success)) {
+                showMessage(R.string.root_setup_failed);
+            }
+            refresh();
+        });
+    }
+
+    private void showMessage(int messageId) {
+        Snackbar.make(findViewById(R.id.root_layout), messageId, Snackbar.LENGTH_LONG).show();
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.e(TAG, "Cannot read the version", e);
+            return "";
+        }
+    }
+
+    private void showAbout() {
+        new MaterialAlertDialogBuilder(this)
+                .setIcon(R.mipmap.ic_launcher)
+                .setTitle(R.string.app_name)
+                .setMessage(R.string.about_message)
+                .setNeutralButton(R.string.about_source, (d, w) -> startActivity(
+                        new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE_URL))))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+}

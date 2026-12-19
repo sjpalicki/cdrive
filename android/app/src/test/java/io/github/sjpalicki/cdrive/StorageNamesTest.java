@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package io.github.sjpalicki.cdrive;
+
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
+public class StorageNamesTest {
+
+    @Test
+    public void childDocumentIdOfAVolumeRoot() {
+        assertEquals("primary:DOSBox", StorageNames.childDocumentId("primary:", "DOSBox"));
+    }
+
+    @Test
+    public void childDocumentIdOfAFolder() {
+        assertEquals("primary:DOSBox/Applications",
+                     StorageNames.childDocumentId("primary:DOSBox", "Applications"));
+        assertEquals("1234-5678:Games/DOOM/SAVES",
+                     StorageNames.childDocumentId("1234-5678:Games", "DOOM/SAVES"));
+    }
+
+    @Test
+    public void childDocumentIdWithoutAPathIsTheParent() {
+        assertEquals("primary:DOSBox", StorageNames.childDocumentId("primary:DOSBox", ""));
+    }
+
+    @Test
+    public void lastPathComponent() {
+        assertEquals("DOOM", StorageNames.lastPathComponent("primary:Games/DOOM"));
+        assertEquals("Games", StorageNames.lastPathComponent("primary:Games"));
+        assertEquals("", StorageNames.lastPathComponent("primary:"));
+    }
+}
