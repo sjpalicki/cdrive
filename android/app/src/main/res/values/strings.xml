@@ -33,7 +33,7 @@
     <string name="config_missing">A config file of this application can\'t be read. Edit the application and add it again.</string>
 
     <string name="settings_dosbox_prompt">Open the DOS prompt</string>
-    <string name="about_message">CDrive is a DOS emulator for Android, built on DOSBox Staging. It is not made or endorsed by the DOSBox Staging team.\n\nDOSBox Staging is free software under the GNU General Public License, version 2 or later, and so is CDrive. The source code is at github.com/sjpalicki/cdrive.</string>
+    <string name="about_message">CDrive is a DOS emulator for Android, built on DOSBox Staging. It is not made or endorsed by the DOSBox Staging team.\n\nCDrive is free software under the GNU General Public License, version 3 or later. DOSBox Staging is free software under version 2 or later of the same license. The source code is at github.com/sjpalicki/cdrive.</string>
     <string name="about_source">Source code</string>
 
     <string name="menu_keyboard">Show keyboard</string>

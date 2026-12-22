@@ -1,16 +1,22 @@
-DOSBox Staging License
-----------------------
+CDrive License
+--------------
 
-The DOSBox Staging project is a fork of the DOSBox project, and as
-such, all works derived from the DOSBox project carry the same
-license terms as granted by the DOSBox authors, which is the "GNU
-General Public License version 2 or later" (GPL-2.0-or-later).
+CDrive is a fork of the DOSBox Staging project, which is itself a
+fork of the DOSBox project. CDrive as a whole is licensed under the
+"GNU General Public License version 3 or later" (GPL-3.0-or-later).
+The full text of the license is in licenses/GPL-3.0.txt.
 
-Original works authored by the DOSBox Staging team are also
-licensed under the GPL-2.0-or-later terms to maximize portability
-of code with both upstream and other DOSBox forks.
+All works derived from the DOSBox and DOSBox Staging projects were
+licensed by their authors under the "GNU General Public License
+version 2 or later" (GPL-2.0-or-later). These files keep their
+original copyright and license notices; CDrive uses and distributes
+them under the "or later" option of that license, as
+GPL-3.0-or-later.
 
-Most third party libraries used by Staging are licensed under the
+Original works authored for CDrive are licensed under the
+GPL-3.0-or-later terms.
+
+Most third party libraries used by CDrive are licensed under the
 GPL-2.0-or-later terms, however there are some exceptions:
 
 - MAME's Philips SAA1099 and Texas Instruments SN76489 emulators,
@@ -61,10 +67,33 @@ software (https://www.gnu.org/licenses/license-list.en.html) and
 are compatible with the GNU GPL.
 
 
+Android App Licenses
+--------------------
+
+The Android app in the android directory also uses the following
+third party works:
+
+- SDL's Android Java sources, in the
+  android/app/src/main/java/org/libsdl directory, are licensed under
+  the Zlib terms.
+
+- The AndroidX and Material Components libraries, fetched by Gradle
+  at build time, and the Gradle wrapper scripts, are licensed under
+  the Apache-2.0 terms. Apache-2.0 is compatible with version 3 of
+  the GNU GPL, but not with version 2.
+
+- The Nuked SC-55 CLAP plugin, in the
+  android/third-party/Nuked-SC55-CLAP Git submodule, is licensed
+  under its own terms, which do not allow commercial use; see the
+  LICENSE file of the submodule. It is not part of CDrive: it is a
+  separate plugin that CDrive only loads at runtime through the
+  CLAP interface.
+
+
 Bundled Binaries Licenses
 -------------------------
 
-The following 3rd party binaries are shipped with DOSBox Staging:
+The following 3rd party binaries are shipped with CDrive:
 
 - DOS command binaries in resources/drives/y/dos, are licensed as follows:
    - debug.com: licenses/DEBUG.COM.txt, source code: https://github.com/Baron-von-Riedesel/DOS-debug
@@ -80,14 +109,14 @@ The following 3rd party binaries are shipped with DOSBox Staging:
 - FreeDOS keyboard layout files in resources/freedos-keyboard are GPL-2.0 licensed;
   source code: https://gitlab.com/FreeDOS/base/keyb_lay
 
-The DOSBox Staging repository contains full snapshots of the original
+The CDrive repository contains full snapshots of the original
 repositories in the extras/dos-programs directory.
 
 
 Individual Source File Licenses 
 -------------------------------
 
-The license of each individual DOSBox Staging source file can be
+The license of each individual CDrive source file can be
 found in the first few lines after "SPDX-License-Identifier". The
 full text for each license can be found in the licenses/
 directory.
@@ -112,8 +141,8 @@ changes are permitted:
 
  - LGPL-3.0-or-later -> GPL-3.0-or-later
 
-Taken as a whole, the compiled binaries of DOSBox Staging project
-are covered by the terms of GPL-2.0-or-later license.
+Taken as a whole, the compiled binaries of the CDrive project
+are covered by the terms of the GPL-3.0-or-later license.
 
 [1] "A Quick Guide to GPLv3", GNU license FAQ website, GNU
     Organizion, accessed 1 July 2022,

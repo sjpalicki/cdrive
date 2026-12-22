@@ -1,6 +1,6 @@
 # CDrive: DOS Emulator for Android
 
-![GPL-2.0-or-later][gpl-badge]
+![GPL-3.0-or-later][gpl-badge]
 [![Android build status][build-android-badge]][build-android-ci]
 
 **CDrive** is a DOS emulator for Android, built on
@@ -83,9 +83,10 @@ New upstream releases are merged into CDrive as they come out.
 
 ## License and credits
 
-DOSBox Staging is free software under the
-[GNU General Public License, version 2 or later](LICENSE), and so is
-CDrive. All emulation is the work of the
+CDrive is free software under the
+[GNU General Public License, version 3 or later](LICENSE). It is built on
+DOSBox Staging, which is free software under version 2 or later of the same
+license. All emulation is the work of the
 [DOSBox Staging team and contributors](https://github.com/dosbox-staging/dosbox-staging/graphs/contributors).
 For documentation on DOSBox Staging itself, see the
 [project website](https://www.dosbox-staging.org/) and its
@@ -94,7 +95,7 @@ For documentation on DOSBox Staging itself, see the
 If you enjoy DOSBox Staging, please consider
 [donating to the project](https://www.dosbox-staging.org/get-involved/#make-a-donation).
 
-[gpl-badge]: https://img.shields.io/badge/license-GPL--2.0--or--later-blue
+[gpl-badge]: https://img.shields.io/badge/license-GPL--3.0--or--later-blue
 [releases]: https://github.com/sjpalicki/cdrive/releases
 [build-android-badge]: https://img.shields.io/github/actions/workflow/status/sjpalicki/cdrive/android.yml?branch=dev&label=Android%20%28arm64%29
 [build-android-ci]: https://github.com/sjpalicki/cdrive/actions/workflows/android.yml?query=branch%3Adev

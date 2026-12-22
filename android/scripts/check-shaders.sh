@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # SPDX-FileCopyrightText:  2026-2026 DOSBox Staging for Android Contributors
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 # Validates that every bundled GLSL shader in resources/shaders/ compiles cleanly
 # as both a vertex and fragment shader under GLSL ES 3.20, using the exact

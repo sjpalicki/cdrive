@@ -423,7 +423,7 @@ constexpr char version_msg[] =
         R"(%s, version %s
 
 Copyright (C) 2020-2026 The DOSBox Staging Team
-License: GNU GPL-2.0-or-later <https://www.gnu.org/licenses/gpl-2.0.html>
+License: GNU GPL-3.0-or-later <https://www.gnu.org/licenses/gpl-3.0.html>
 
 This is free software, and you are welcome to change and redistribute it under
 certain conditions; please read the COPYING file thoroughly before doing so.

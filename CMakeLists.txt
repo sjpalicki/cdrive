@@ -528,6 +528,7 @@ set(LICENSE_FILES
   licenses/BSD-3-Clause.txt
   licenses/DEBUG.COM.txt
   licenses/GPL-2.0.txt
+  licenses/GPL-3.0.txt
   licenses/LGPL-2.1.txt
   licenses/MIT.txt
   licenses/UNICODE.txt

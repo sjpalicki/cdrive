@@ -104,7 +104,7 @@ to all contributions:
 - You may use generative tools to update the user manual, but all the above
   points apply.
 
-- You must ensure all submitted code is compatible with the project's GPL-2.0
+- You must ensure all submitted code is compatible with the project's GPL-3.0
   license, regardless of how it was produced.
 
 Again, we are not against AI tools; we use them frequently ourselves. We want
