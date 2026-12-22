@@ -31,7 +31,7 @@ public class SettingsActivity extends AppCompatActivity {
     static final String ACTION_RUN_MAPPER = "run_mapper";
     static final String ACTION_QUIT = "quit";
 
-    private static final String SOURCE_URL = "https://github.com/sjpalicki/dosbox-staging";
+    private static final String SOURCE_URL = "https://github.com/sjpalicki/cdrive";
 
     // The touch modes in the order of the choices
     private static final int TOUCHPAD_MODE_INDEX = 0;
