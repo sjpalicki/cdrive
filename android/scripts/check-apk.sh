@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 # Smoke test of a built APK, without a device: checks that it is signed,
 # holds the native libraries and all of DOSBox's resources, that every native method

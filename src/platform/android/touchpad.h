@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef DOSBOX_PLATFORM_ANDROID_TOUCHPAD_H
 #define DOSBOX_PLATFORM_ANDROID_TOUCHPAD_H

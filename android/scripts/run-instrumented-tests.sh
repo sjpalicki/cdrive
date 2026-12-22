@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 # Installs the app and its instrumented tests (src/androidTest) on the
 # connected device or emulator, runs the tests and fails if any test fails.
