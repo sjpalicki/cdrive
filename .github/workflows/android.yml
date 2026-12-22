@@ -15,8 +15,7 @@ permissions: read-all
 on:
   push:
     branches:
-      - android
-      - 'android-**'
+      - main
       - dev
     tags:
       - 'android-v*'
@@ -27,7 +26,7 @@ on:
   pull_request:
     branches:
       - dev
-      - android
+      - main
     paths-ignore:
       - '*.md'
       - 'docs/**'
