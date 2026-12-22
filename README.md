@@ -67,9 +67,9 @@ and how releases are made.
 
 ## Branches
 
-- `main`: an unchanged mirror of upstream DOSBox Staging
+- `main`: the release branch of CDrive
 - `dev`: where CDrive is developed
-- `android`: the release branch of CDrive
+- `upstream`: an unchanged mirror of upstream DOSBox Staging
 
 New upstream releases are merged into CDrive as they come out.
 
@@ -95,6 +95,6 @@ If you enjoy DOSBox Staging, please consider
 [donating to the project](https://www.dosbox-staging.org/get-involved/#make-a-donation).
 
 [gpl-badge]: https://img.shields.io/badge/license-GPL--2.0--or--later-blue
-[releases]: https://github.com/sjpalicki/dosbox-staging/releases
-[build-android-badge]: https://img.shields.io/github/actions/workflow/status/sjpalicki/dosbox-staging/android.yml?branch=dev&label=Android%20%28arm64%29
-[build-android-ci]: https://github.com/sjpalicki/dosbox-staging/actions/workflows/android.yml?query=branch%3Adev
+[releases]: https://github.com/sjpalicki/cdrive/releases
+[build-android-badge]: https://img.shields.io/github/actions/workflow/status/sjpalicki/cdrive/android.yml?branch=dev&label=Android%20%28arm64%29
+[build-android-ci]: https://github.com/sjpalicki/cdrive/actions/workflows/android.yml?query=branch%3Adev
