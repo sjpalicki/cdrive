@@ -1,5 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The blue of DOS-era text screens -->
-    <color name="ic_launcher_background">#0000AA</color>
+    <!-- CDrive DOS cobalt + phosphor amber fallback palette for Android 10-11
+         and devices without Material You Dynamic Colors -->
+
+    <!-- Light scheme -->
+    <color name="cdrive_light_primary">#1E4FD6</color>
+    <color name="cdrive_light_on_primary">#FFFFFF</color>
+    <color name="cdrive_light_primary_container">#DCE4FF</color>
+    <color name="cdrive_light_on_primary_container">#00164F</color>
+    <color name="cdrive_light_secondary">#525E7D</color>
+    <color name="cdrive_light_on_secondary">#FFFFFF</color>
+    <color name="cdrive_light_secondary_container">#D9E2FF</color>
+    <color name="cdrive_light_on_secondary_container">#0F1B36</color>
+    <color name="cdrive_light_tertiary">#9A5D00</color>
+    <color name="cdrive_light_on_tertiary">#FFFFFF</color>
+    <color name="cdrive_light_tertiary_container">#FFDEA6</color>
+    <color name="cdrive_light_on_tertiary_container">#321B00</color>
+    <color name="cdrive_light_surface">#F9F9FF</color>
+    <color name="cdrive_light_on_surface">#191B23</color>
+    <color name="cdrive_light_surface_variant">#E1E2EC</color>
+    <color name="cdrive_light_on_surface_variant">#44464F</color>
+
+    <!-- Dark scheme -->
+    <color name="cdrive_dark_primary">#B4C5FF</color>
+    <color name="cdrive_dark_on_primary">#002A78</color>
+    <color name="cdrive_dark_primary_container">#003EA8</color>
+    <color name="cdrive_dark_on_primary_container">#DCE4FF</color>
+    <color name="cdrive_dark_secondary">#BCC6E6</color>
+    <color name="cdrive_dark_on_secondary">#26304B</color>
+    <color name="cdrive_dark_secondary_container">#3C4764</color>
+    <color name="cdrive_dark_on_secondary_container">#D9E2FF</color>
+    <color name="cdrive_dark_tertiary">#FFBA4C</color>
+    <color name="cdrive_dark_on_tertiary">#4F2E00</color>
+    <color name="cdrive_dark_tertiary_container">#734400</color>
+    <color name="cdrive_dark_on_tertiary_container">#FFDEA6</color>
+    <color name="cdrive_dark_surface">#11131A</color>
+    <color name="cdrive_dark_on_surface">#E2E2EC</color>
+    <color name="cdrive_dark_surface_variant">#44464F</color>
+    <color name="cdrive_dark_on_surface_variant">#C5C6D0</color>
 </resources>

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rounded-square Concept A emblem for in-app branding (About dialog, Setup screen),
+     avoiding the 18dp bleed padding of adaptive launcher icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+
+    <!-- Rounded-square cobalt-to-midnight tile -->
+    <path android:pathData="M16,2h40a14,14 0 0,1 14,14v40a14,14 0 0,1 -14,14h-40a14,14 0 0,1 -14,-14v-40a14,14 0 0,1 14,-14z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="36"
+                android:endY="70"
+                android:startX="36"
+                android:startY="2"
+                android:type="linear">
+                <item
+                    android:color="#264BB0"
+                    android:offset="0.0" />
+                <item
+                    android:color="#152E78"
+                    android:offset="0.55" />
+                <item
+                    android:color="#0B1842"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle bezel rim highlight -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M16,2.8h40a13.2,13.2 0 0,1 13.2,13.2v40a13.2,13.2 0 0,1 -13.2,13.2h-40a13.2,13.2 0 0,1 -13.2,-13.2v-40a13.2,13.2 0 0,1 13.2,-13.2z"
+        android:strokeColor="#4082A8FF"
+        android:strokeWidth="1.4" />
+
+    <!-- Recessed CRT glass screen -->
+    <path android:pathData="M17,11h38a8,8 0 0,1 8,8v34a8,8 0 0,1 -8,8h-38a8,8 0 0,1 -8,-8v-34a8,8 0 0,1 8,-8z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="32"
+                android:centerY="26"
+                android:gradientRadius="40"
+                android:type="radial">
+                <item
+                    android:color="#143280"
+                    android:offset="0.0" />
+                <item
+                    android:color="#08153B"
+                    android:offset="0.65" />
+                <item
+                    android:color="#040A1E"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Upper-left glass sheen -->
+    <path
+        android:fillColor="#1AFFFFFF"
+        android:pathData="M17,11h38a8,8 0 0,1 8,8v4.5c-16,-3 -37,-1.5 -54,5v-9.5a8,8 0 0,1 8,-8z" />
+
+    <!-- Pixel "C:\>" prompt -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M15.8,27.0h6.6v2.6h-6.6z
+                          M13.6,29.6h2.2v12.8h-2.2z
+                          M22.4,29.6h2.2v2.6h-2.2z
+                          M22.4,39.8h2.2v2.6h-2.2z
+                          M15.8,42.4h6.6v2.6h-6.6z
+                          M26.8,30.9h2.6v2.8h-2.6z
+                          M26.8,38.5h2.6v2.8h-2.6z
+                          M31.6,27.0h2.4v3.0h-2.4z
+                          M32.9,30.0h2.4v3.0h-2.4z
+                          M34.2,33.0h2.4v3.0h-2.4z
+                          M35.5,36.0h2.4v3.0h-2.4z
+                          M36.8,39.0h2.4v3.0h-2.4z
+                          M38.1,42.0h2.4v3.0h-2.4z
+                          M42.4,27.0h2.4v2.6h-2.4z
+                          M44.6,29.6h2.4v2.6h-2.4z
+                          M46.8,32.2h2.4v2.6h-2.4z
+                          M48.8,34.8h2.4v2.6h-2.4z
+                          M46.8,37.4h2.4v2.6h-2.4z
+                          M44.6,40.0h2.4v2.6h-2.4z
+                          M42.4,42.4h2.4v2.6h-2.4z" />
+
+    <!-- Amber glow + block cursor -->
+    <path
+        android:fillColor="#38FFB300"
+        android:pathData="M52.4,25.6h8.8v20.8h-8.8z" />
+    <path android:pathData="M53.6,27.0h6.4v18.0h-6.4z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="56.8"
+                android:endY="45.0"
+                android:startX="56.8"
+                android:startY="27.0"
+                android:type="linear">
+                <item
+                    android:color="#FFD54F"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFB300"
+                    android:offset="0.6" />
+                <item
+                    android:color="#FF9100"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

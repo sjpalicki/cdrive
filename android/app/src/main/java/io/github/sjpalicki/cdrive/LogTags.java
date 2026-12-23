@@ -4,9 +4,9 @@
 package io.github.sjpalicki.cdrive;
 
 // Shared logcat tag matching Android::LogTag in src/platform/android/android.cpp
-// so `adb logcat -s DOSBox SDL` captures all app logs
+// so `adb logcat -s CDrive SDL` captures all app logs
 final class LogTags {
-    static final String DOSBOX = "DOSBox";
+    static final String CDRIVE = "CDrive";
 
     private LogTags() {}
 }

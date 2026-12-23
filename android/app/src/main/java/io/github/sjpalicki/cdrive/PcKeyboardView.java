@@ -216,7 +216,7 @@ public class PcKeyboardView extends View {
         });
     }
 
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
     private static final String SETTINGS_FILE = "keyboard.cfg";
     private static final int MIN_OPACITY_PERCENT = 10;
     private static final int MAX_OPACITY_INT = 100;

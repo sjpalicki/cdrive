@@ -36,7 +36,7 @@ CHECK_NARROWING();
 
 namespace Android {
 
-constexpr auto LogTag             = "DOSBox";
+constexpr auto LogTag             = "CDrive";
 constexpr size_t LogBufferBytes   = 512;
 constexpr size_t MaxLogLineBytes  = 4096;
 constexpr Uint32 InvalidEventType = static_cast<Uint32>(-1);

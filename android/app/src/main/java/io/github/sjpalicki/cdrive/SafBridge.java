@@ -26,7 +26,7 @@ import java.util.Map;
 // (internal storage and SD cards) is supported, as its document IDs are
 // predictable paths, which avoids looking up every path component.
 public final class SafBridge {
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
     private static final String PREFIX = "/saf/";
 
     // Platform-independent open flags translated from <fcntl.h> in saf_fs.cpp

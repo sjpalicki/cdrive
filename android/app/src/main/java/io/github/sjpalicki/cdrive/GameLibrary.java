@@ -15,7 +15,7 @@ import java.util.List;
 
 // The list of applications, kept in the app's private preferences
 public class GameLibrary {
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
     private static final String PREFS = "library";
     private static final String KEY_GAMES = "games_v2";
 

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/cdrive-icon.svg" alt="CDrive logo" width="96" height="96">
+</p>
+
 # CDrive: DOS Emulator for Android
 
 ![GPL-3.0-or-later][gpl-badge]
@@ -13,25 +17,25 @@ Android 10 or later.
 
 ## Features
 
-- **Game library:** add each game or program with a name, its folder, an icon
-  (the first `.ico` file in the folder by default) and any number of config
-  files, which are loaded in the order they were added. The folder is mounted
-  as drive C:.
+- **Application library:** add each DOS game or program with a name, its
+  folder (mounted as drive C:), an icon (the first `.ico` file in the folder
+  by default), an optional per-application controller profile, and any number
+  of config files loaded in the order you arrange them. Navigate and launch
+  directly with a controller (`Y` to add, `X` to edit, `Start` for Settings).
 - **Storage that works with Google Play's rules:** you pick one CDrive folder,
-  and the app creates `Config/` (settings, MT-32 ROMs, SoundFonts, shaders)
-  and `Applications/` (your games) inside it, plus `Captures/` for
-  screenshots and recordings. Games can also live in other
-  folders. No "All files access" permission is needed. Delete
-  `Config/dosbox-staging.conf` to get a fresh one with the default settings
-  the next time the emulator starts.
-- **Controller bindings:** bind every button to a key or a mouse button, and
-  the d-pad and sticks to mouse movement, the arrow keys or W A S D, with an
-  adjustable stick mouse speed. The d-pad's directions can also be bound one
-  by one, and a trigger can repeat its key faster the further it's pressed.
-  A second controller gets its own player 2
-  bindings, for two-player games that share the keyboard. Save the bindings
-  to a file and load them again later. Or let games that support a joystick
-  use the controllers as DOS joysticks 1 and 2.
+  and the app creates `Config/` (settings, MT-32 ROMs, SoundFonts, shaders),
+  `Applications/` (your games and programs), and `Captures/` (screenshots and
+  recordings) inside it. Applications can also live in other folders. No "All
+  files access" permission is needed. Delete `Config/dosbox-staging.conf` to
+  get a fresh one with the default settings the next time the emulator starts.
+- **Controller bindings & per-application profiles:** bind every button to a
+  key or mouse button (or use "Press a button" detection), and bind the d-pad
+  and sticks to mouse movement, arrow keys, or W A S D with an adjustable
+  stick mouse speed. The d-pad's directions can also be bound one by one, and
+  each trigger can repeat its key faster the further it's pressed. A second
+  controller gets its own player 2 bindings for two-player games that share
+  the keyboard. Save and load profiles in `Config/`, assign a custom profile
+  per application, or switch live between Bindings and DOS Joystick 1 & 2.
 - **Touchpad:** the touchscreen works like a laptop touchpad. Tap to
   left-click, hold one finger and tap another to right-click, tap then touch
   again to drag, and tap with three fingers for the on-screen keyboard. In
@@ -45,14 +49,18 @@ Android 10 or later.
   the next key. It floats over the game at the bottom or the top of the
   screen, with adjustable opacity.
 - **Keyboard and mouse:** a real keyboard and mouse work as usual.
-- **In-game menu:** press Back, or Select and Start together, to open the
-  on-screen keyboard, pause, the controller settings (when a controller is
-  connected), the key mapper, go back to the library, or quit the app.
+- **In-game menu:** press Back, or Select and Start together, to toggle the
+  on-screen keyboard, pause or resume live, take a screenshot into `Captures/`,
+  switch touchpad/tablet mode, adjust keyboard opacity, open controller
+  settings (when a controller is connected), open the key mapper, return to
+  the library, or quit the app.
 - **Shaders:** the OpenGL renderer runs on OpenGL ES 3.2, so the CRT and
   scaler shaders work as on the desktop.
 - **Roland SC-55:** the Nuked SC-55 plugin is built in; add your ROMs to
   `Config/soundcanvas-roms`.
-- Material 3 design with light and dark themes.
+- **Material 3 design:** edge-to-edge layout, Material You Dynamic Colors on
+  Android 12+ (with a DOS cobalt & amber fallback palette), and Follow system,
+  Light, and Dark themes.
 
 ## Download
 

@@ -17,7 +17,7 @@ import java.io.IOException;
 // src/platform/android/touchpad.cpp)
 final class TouchSettings {
 
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
 
     // Must match touchpad.cpp
     private static final String FILE_NAME = "touch.cfg";

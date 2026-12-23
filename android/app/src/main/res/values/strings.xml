@@ -40,7 +40,7 @@
     <string name="about_license_title">License</string>
 
     <string name="menu_keyboard">Show keyboard</string>
-    <string name="menu_pause">Pause or resume</string>
+    <string name="menu_pause">Pause</string>
     <!-- Controller screen -->
     <string name="controller_title">Controller</string>
     <string name="controller_joystick">Use the controller as a DOS joystick</string>
@@ -123,7 +123,7 @@
     <string name="menu_hide_keyboard">Hide keyboard</string>
     <string name="menu_resume">Resume</string>
     <string name="menu_screenshot">Take screenshot</string>
-    <string name="menu_screenshot_saved">Screenshot requested</string>
+    <string name="menu_screenshot_saved">Saving screenshot to Captures</string>
 
     <!-- App editor enhancements -->
     <string name="clear">Clear</string>

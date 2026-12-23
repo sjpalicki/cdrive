@@ -30,7 +30,7 @@ import java.nio.charset.StandardCharsets;
 // back to LauncherActivity as the result.
 public class SettingsActivity extends AppCompatActivity {
 
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
 
     static final String EXTRA_ACTION = "action";
     static final String ACTION_RUN_PROMPT = "run_prompt";
@@ -240,7 +240,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void showAbout() {
         new MaterialAlertDialogBuilder(this)
-                .setIcon(R.mipmap.ic_launcher)
+                .setIcon(R.drawable.ic_app_logo)
                 .setTitle(R.string.app_name)
                 .setMessage(R.string.about_message)
                 .setNeutralButton(R.string.about_source, (d, w) -> startActivity(

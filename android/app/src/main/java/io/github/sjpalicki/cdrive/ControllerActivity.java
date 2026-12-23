@@ -48,7 +48,7 @@ import java.util.Map;
 // controller profile and syncs changes back to the profile file.
 public class ControllerActivity extends AppCompatActivity {
 
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
 
     static final String EXTRA_PROFILE_URI = "profile_uri";
     static final String EXTRA_PROFILE_NAME = "profile_name";

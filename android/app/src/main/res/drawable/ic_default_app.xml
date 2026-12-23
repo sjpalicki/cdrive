@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default icon for DOS applications without a custom .ico file:
+     a clean rounded DOS diskette badge harmonized with CDrive's cobalt + amber palette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Rounded slate-navy tile -->
+    <path android:pathData="M11,2h26a9,9 0 0,1 9,9v26a9,9 0 0,1 -9,9h-26a9,9 0 0,1 -9,-9v-26a9,9 0 0,1 9,-9z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="46"
+                android:startX="24"
+                android:startY="2"
+                android:type="linear">
+                <item
+                    android:color="#243456"
+                    android:offset="0.0" />
+                <item
+                    android:color="#16213B"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 3.5" disk body (notched upper-right corner) -->
+    <path
+        android:fillColor="#CBD6EB"
+        android:pathData="M11,9h22l4,4v24a2,2 0 0,1 -2,2h-24a2,2 0 0,1 -2,-2v-26a2,2 0 0,1 2,-2z" />
+
+    <!-- Top metal shutter -->
+    <path
+        android:fillColor="#8EA1C4"
+        android:pathData="M15,9h15v10a1.5,1.5 0 0,1 -1.5,1.5h-12a1.5,1.5 0 0,1 -1.5,-1.5z" />
+    <!-- Shutter slot -->
+    <path
+        android:fillColor="#243456"
+        android:pathData="M24,11.5h3.5v6.5h-3.5z" />
+
+    <!-- Cobalt header stripe on label -->
+    <path
+        android:fillColor="#1E4FD6"
+        android:pathData="M14,23.5h20a1.5,1.5 0 0,1 1.5,1.5v3h-23v-3a1.5,1.5 0 0,1 1.5,-1.5z" />
+    <!-- Amber activity dot -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M32.5,24.8a1.1,1.1 0 1,1 0,2.2a1.1,1.1 0 1,1 0,-2.2z" />
+
+    <!-- White label writing area -->
+    <path
+        android:fillColor="#F4F7FC"
+        android:pathData="M12.5,28h23v9a1.5,1.5 0 0,1 -1.5,1.5h-20a1.5,1.5 0 0,1 -1.5,-1.5z" />
+
+    <!-- Minimalist "C:" mark + label lines -->
+    <path
+        android:fillColor="#1E4FD6"
+        android:pathData="M16.2,30.2h3.4v1.3h-2.1v3.2h2.1v1.3h-3.4a1,1 0 0,1 -1,-1v-3.8a1,1 0 0,1 1,-1z
+                          M21.0,31.3h1.3v1.3h-1.3z
+                          M21.0,34.2h1.3v1.3h-1.3z" />
+    <path
+        android:fillColor="#B8C7E0"
+        android:pathData="M24.5,31.3h8.5v1.1h-8.5z
+                          M24.5,34.2h6.5v1.1h-6.5z" />
+</vector>

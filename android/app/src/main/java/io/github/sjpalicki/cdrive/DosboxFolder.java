@@ -25,7 +25,7 @@ import java.util.Set;
 //   Applications/   the default place for DOS games and programs
 //   Captures/       screenshots and audio and video recordings
 public final class DosboxFolder {
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
 
     public static final String CONFIG = "Config";
     public static final String APPLICATIONS = "Applications";

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme with CDrive cobalt + amber fallback colors; Material You
+         Dynamic Colors override these on Android 12+ when available. -->
+    <style name="Base.LauncherTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cdrive_dark_primary</item>
+        <item name="colorOnPrimary">@color/cdrive_dark_on_primary</item>
+        <item name="colorPrimaryContainer">@color/cdrive_dark_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/cdrive_dark_on_primary_container</item>
+        <item name="colorSecondary">@color/cdrive_dark_secondary</item>
+        <item name="colorOnSecondary">@color/cdrive_dark_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/cdrive_dark_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/cdrive_dark_on_secondary_container</item>
+        <item name="colorTertiary">@color/cdrive_dark_tertiary</item>
+        <item name="colorOnTertiary">@color/cdrive_dark_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/cdrive_dark_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/cdrive_dark_on_tertiary_container</item>
+        <item name="android:colorBackground">@color/cdrive_dark_surface</item>
+        <item name="colorSurface">@color/cdrive_dark_surface</item>
+        <item name="colorOnSurface">@color/cdrive_dark_on_surface</item>
+        <item name="colorSurfaceVariant">@color/cdrive_dark_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/cdrive_dark_on_surface_variant</item>
+    </style>
+</resources>

@@ -24,7 +24,7 @@ import java.util.Map;
 // storage, where the emulator reads them (see src/platform/android/controller.cpp)
 final class ControllerBindings {
 
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
 
     // The file and the names in it must match controller.cpp
     static final String FILE_NAME = "controller.cfg";

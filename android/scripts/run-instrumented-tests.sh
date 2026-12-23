@@ -44,5 +44,5 @@ if grep -qE '^OK \([1-9][0-9]* tests?\)' "$output" &&
 fi
 
 echo "Instrumented tests failed; the device log follows"
-adb logcat -d -t 500 DOSBox:I SDL:I AndroidRuntime:E '*:W' || true
+adb logcat -d -t 500 CDrive:I SDL:I AndroidRuntime:E '*:W' || true
 exit 1

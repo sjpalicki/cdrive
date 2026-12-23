@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 // off the main thread, one task after another, and shows a progress bar
 // while any task is running.
 final class BackgroundRunner {
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());

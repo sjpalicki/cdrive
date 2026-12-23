@@ -1,7 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Follows the system light or dark mode; uses the wallpaper colours
-         on Android 12 and later -->
-    <style name="LauncherTheme" parent="Theme.Material3.DayNight.NoActionBar" />
+    <!-- Light theme with CDrive cobalt + amber fallback colors; Material You
+         Dynamic Colors override these on Android 12+ when available. -->
+    <style name="Base.LauncherTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cdrive_light_primary</item>
+        <item name="colorOnPrimary">@color/cdrive_light_on_primary</item>
+        <item name="colorPrimaryContainer">@color/cdrive_light_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/cdrive_light_on_primary_container</item>
+        <item name="colorSecondary">@color/cdrive_light_secondary</item>
+        <item name="colorOnSecondary">@color/cdrive_light_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/cdrive_light_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/cdrive_light_on_secondary_container</item>
+        <item name="colorTertiary">@color/cdrive_light_tertiary</item>
+        <item name="colorOnTertiary">@color/cdrive_light_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/cdrive_light_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/cdrive_light_on_tertiary_container</item>
+        <item name="android:colorBackground">@color/cdrive_light_surface</item>
+        <item name="colorSurface">@color/cdrive_light_surface</item>
+        <item name="colorOnSurface">@color/cdrive_light_on_surface</item>
+        <item name="colorSurfaceVariant">@color/cdrive_light_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/cdrive_light_on_surface_variant</item>
+    </style>
+
+    <style name="LauncherTheme" parent="Base.LauncherTheme" />
+
     <style name="EmulatorTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
 </resources>

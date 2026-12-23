@@ -24,7 +24,7 @@ import java.util.concurrent.RejectedExecutionException;
 // Decodes application icons (including multi-resolution Windows .ico files) off
 // the main thread and caches the scaled bitmaps in memory.
 final class IconLoader {
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
 
     private static final int CACHE_SIZE_KB = 4 * 1024;
     private static final int BYTES_PER_KB = 1024;

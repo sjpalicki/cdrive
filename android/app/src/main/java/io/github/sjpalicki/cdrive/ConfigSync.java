@@ -30,7 +30,7 @@ import java.util.Set;
 // A file is copied in the direction it changed since the last sync; if it
 // changed on both sides, the user's folder wins.
 public final class ConfigSync {
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
     private static final String PREFS = "config_sync";
 
     // The Config folder the saved times belong to; not a valid file path

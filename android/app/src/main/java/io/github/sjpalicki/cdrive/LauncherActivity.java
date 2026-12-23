@@ -67,7 +67,7 @@ import java.util.Set;
 // folder (see DosboxFolder).
 public class LauncherActivity extends AppCompatActivity {
 
-    private static final String TAG = LogTags.DOSBOX;
+    private static final String TAG = LogTags.CDRIVE;
 
     private static final String PREFS = "launcher";
     private static final String PREF_RESOURCES_VERSION = "resources_version";
@@ -598,7 +598,7 @@ public class LauncherActivity extends AppCompatActivity {
     }
 
     private void setIcon(ImageView view, String iconUri) {
-        iconLoader.load(view, iconUri, R.mipmap.ic_launcher);
+        iconLoader.load(view, iconUri, R.drawable.ic_default_app);
     }
 
     // The add and edit panel

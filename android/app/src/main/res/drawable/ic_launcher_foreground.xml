@@ -1,28 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The "C:\>" prompt and its cursor, drawn as pixels 2.1 wide and 2.8
-     tall inside the adaptive icon's safe zone -->
+<!-- Concept A: Retro CRT bezel framing a bold pixel "C:\>" prompt and amber
+     block cursor, sized cleanly inside the 66dp circular adaptive safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Outer CRT bezel body (x=26..82, y=30..78, r=10; corner dist=32.8dp < 33dp safe radius) -->
+    <path android:pathData="M36,30h36a10,10 0 0,1 10,10v28a10,10 0 0,1 -10,10h-36a10,10 0 0,1 -10,-10v-28a10,10 0 0,1 10,-10z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="78"
+                android:startX="54"
+                android:startY="30"
+                android:type="linear">
+                <item
+                    android:color="#2E53B3"
+                    android:offset="0.0" />
+                <item
+                    android:color="#1B357A"
+                    android:offset="0.55" />
+                <item
+                    android:color="#122354"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle top-bezel specular edge -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,30.75h36a9.25,9.25 0 0,1 9.25,9.25v28a9.25,9.25 0 0,1 -9.25,9.25h-36a9.25,9.25 0 0,1 -9.25,-9.25v-28a9.25,9.25 0 0,1 9.25,-9.25z"
+        android:strokeColor="#4082A8FF"
+        android:strokeWidth="1.2" />
+
+    <!-- Recessed dark CRT glass cavity (x=30.5..77.5, y=34.5..73.5, r=6.5) -->
+    <path android:pathData="M37,34.5h34a6.5,6.5 0 0,1 6.5,6.5v26a6.5,6.5 0 0,1 -6.5,6.5h-34a6.5,6.5 0 0,1 -6.5,-6.5v-26a6.5,6.5 0 0,1 6.5,-6.5z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="50"
+                android:centerY="46"
+                android:gradientRadius="34"
+                android:type="radial">
+                <item
+                    android:color="#132D73"
+                    android:offset="0.0" />
+                <item
+                    android:color="#081438"
+                    android:offset="0.65" />
+                <item
+                    android:color="#040A1E"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle upper-left CRT glass reflection -->
+    <path
+        android:fillColor="#1AFFFFFF"
+        android:pathData="M37,34.5h34a6.5,6.5 0 0,1 6.5,6.5v4c-14,-2.5 -32,-1.5 -47,4v-8a6.5,6.5 0 0,1 6.5,-6.5z" />
+
+    <!-- Pixel-geometric "C:\>" prompt (pixel pitch 1.9 x 2.2, crisp & bold) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M25.65,44.2h8.4v2.8h-8.4zM23.55,47h4.2v2.8h-4.2z
-                          M31.95,47h4.2v2.8h-4.2zM23.55,49.8h4.2v2.8h-4.2z
-                          M23.55,52.6h4.2v2.8h-4.2zM23.55,55.4h4.2v2.8h-4.2z
-                          M23.55,58.2h4.2v2.8h-4.2zM31.95,58.2h4.2v2.8h-4.2z
-                          M25.65,61h8.4v2.8h-8.4zM38.25,47h4.2v2.8h-4.2z
-                          M38.25,49.8h4.2v2.8h-4.2zM38.25,55.4h4.2v2.8h-4.2z
-                          M38.25,58.2h4.2v2.8h-4.2zM44.55,44.2h4.2v2.8h-4.2z
-                          M44.55,47h4.2v2.8h-4.2zM46.65,49.8h4.2v2.8h-4.2z
-                          M48.75,52.6h4.2v2.8h-4.2zM50.85,55.4h4.2v2.8h-4.2z
-                          M52.95,58.2h4.2v2.8h-4.2zM52.95,61h4.2v2.8h-4.2z
-                          M59.25,44.2h4.2v2.8h-4.2zM61.35,47h4.2v2.8h-4.2z
-                          M63.45,49.8h4.2v2.8h-4.2zM65.55,52.6h4.2v2.8h-4.2z
-                          M63.45,55.4h4.2v2.8h-4.2zM61.35,58.2h4.2v2.8h-4.2z
-                          M59.25,61h4.2v2.8h-4.2z" />
+        android:pathData="M36.0,46.3h5.7v2.2h-5.7z
+                          M34.1,48.5h1.9v11.0h-1.9z
+                          M41.7,48.5h1.9v2.2h-1.9z
+                          M41.7,57.3h1.9v2.2h-1.9z
+                          M36.0,59.5h5.7v2.2h-5.7z
+                          M45.5,49.6h2.2v2.4h-2.2z
+                          M45.5,56.2h2.2v2.4h-2.2z
+                          M49.6,46.3h2.1v2.6h-2.1z
+                          M50.7,48.9h2.1v2.6h-2.1z
+                          M51.8,51.5h2.1v2.6h-2.1z
+                          M52.9,54.1h2.1v2.6h-2.1z
+                          M54.0,56.7h2.1v2.6h-2.1z
+                          M55.1,59.3h2.1v2.4h-2.1z
+                          M58.9,46.3h2.1v2.2h-2.1z
+                          M60.8,48.5h2.1v2.2h-2.1z
+                          M62.7,50.7h2.1v2.2h-2.1z
+                          M64.4,52.9h2.1v2.2h-2.1z
+                          M62.7,55.1h2.1v2.2h-2.1z
+                          M60.8,57.3h2.1v2.2h-2.1z
+                          M58.9,59.5h2.1v2.2h-2.1z" />
+
+    <!-- Soft amber phosphor glow behind cursor -->
     <path
-        android:fillColor="#FFFF55"
-        android:pathData="M71.85,58.2h12.6v5.6h-12.6z" />
+        android:fillColor="#38FFB300"
+        android:pathData="M67.6,45.1h7.6v17.8h-7.6z" />
+
+    <!-- Bold amber-gold block cursor -->
+    <path android:pathData="M68.6,46.3h5.6v15.4h-5.6z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="71.4"
+                android:endY="61.7"
+                android:startX="71.4"
+                android:startY="46.3"
+                android:type="linear">
+                <item
+                    android:color="#FFD54F"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFB300"
+                    android:offset="0.6" />
+                <item
+                    android:color="#FF9100"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

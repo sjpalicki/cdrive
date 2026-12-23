@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LauncherTheme" parent="Base.LauncherTheme">
+        <item name="android:windowSplashScreenBackground">@color/cdrive_dark_surface</item>
+    </style>
+</resources>
