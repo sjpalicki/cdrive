@@ -14,6 +14,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -93,6 +94,7 @@ public class ControllerActivityTest {
                     .inRoot(isDialog())
                     .perform(click());
             onView(withId(R.id.binding_list))
+                    .inRoot(not(isDialog()))
                     .check(matches(hasChildCount(ControllerBindings.INPUTS.length)));
         }
         assertEquals(ControllerBindings.SEPARATE_BUTTONS,

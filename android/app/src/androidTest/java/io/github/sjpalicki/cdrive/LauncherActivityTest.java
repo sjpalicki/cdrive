@@ -8,6 +8,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -89,10 +90,10 @@ public class LauncherActivityTest {
         try (ActivityScenario<LauncherActivity> scenario =
                      ActivityScenario.launch(LauncherActivity.class)) {
             onView(withId(R.id.add_button)).perform(click());
-            onView(withText(R.string.save)).perform(click());
+            onView(withText(R.string.save)).inRoot(isDialog()).perform(click());
             // Dialog remains open with the missing-name error displayed
-            onView(withId(R.id.name_input)).check(matches(isDisplayed()));
-            onView(withText(R.string.missing_name)).check(matches(isDisplayed()));
+            onView(withId(R.id.name_input)).inRoot(isDialog()).check(matches(isDisplayed()));
+            onView(withText(R.string.missing_name)).inRoot(isDialog()).check(matches(isDisplayed()));
         }
     }
 
@@ -102,9 +103,10 @@ public class LauncherActivityTest {
         try (ActivityScenario<LauncherActivity> scenario =
                      ActivityScenario.launch(LauncherActivity.class)) {
             onView(withId(R.id.edit_button)).perform(click());
-            onView(withId(R.id.name_input)).perform(replaceText("DOOM II"), closeSoftKeyboard());
-            onView(withText(R.string.save)).perform(click());
-            onView(withText("DOOM II")).check(matches(isDisplayed()));
+            onView(withId(R.id.name_input)).inRoot(isDialog())
+                    .perform(replaceText("DOOM II"), closeSoftKeyboard());
+            onView(withText(R.string.save)).inRoot(isDialog()).perform(click());
+            onView(withText("DOOM II")).inRoot(not(isDialog())).check(matches(isDisplayed()));
         }
         final List<GameEntry> games = new GameLibrary(AppState.context()).getGames();
         assertEquals(1, games.size());
@@ -117,10 +119,11 @@ public class LauncherActivityTest {
         try (ActivityScenario<LauncherActivity> scenario =
                      ActivityScenario.launch(LauncherActivity.class)) {
             onView(withId(R.id.edit_button)).perform(click());
-            onView(withText(R.string.delete)).perform(click());
-            onView(withText(R.string.delete_game_title)).check(matches(isDisplayed()));
-            onView(withId(android.R.id.button1)).perform(click());
-            onView(withId(R.id.empty_view)).check(matches(isDisplayed()));
+            onView(withText(R.string.delete)).inRoot(isDialog()).perform(click());
+            onView(withText(R.string.delete_game_title)).inRoot(isDialog())
+                    .check(matches(isDisplayed()));
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.empty_view)).inRoot(not(isDialog())).check(matches(isDisplayed()));
         }
         assertTrue(new GameLibrary(AppState.context()).getGames().isEmpty());
     }

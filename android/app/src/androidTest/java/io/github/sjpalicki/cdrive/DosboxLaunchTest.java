@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -17,11 +18,12 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
+import java.util.Arrays;
 
 // End-to-end smoke test for the native :dosbox process: verifies that
 // libmain.so loads, bundled resources and Nuked-SC55.clap are wired up,
-// DOSBox boots, writes its default primary config, runs "-c exit", and
-// cleans up active_controller.cfg on shutdown.
+// DOSBox starts, writes its default primary config, exits cleanly, and
+// clears active_controller.cfg on shutdown.
 @RunWith(AndroidJUnit4.class)
 public class DosboxLaunchTest {
 
@@ -31,6 +33,14 @@ public class DosboxLaunchTest {
     @Before
     public void setUp() {
         AppState.reset();
+    }
+
+    // Android 11's first-generation x86_64 ARM translator (libndk_translation)
+    // raises SIGILL on NDK r28's baseline ARM64 audio resampling instructions;
+    // real ARM64 Android 10-11 hardware and API 31+ emulators run full "-c exit".
+    private static boolean isAndroid11X86Translator() {
+        return Build.VERSION.SDK_INT <= Build.VERSION_CODES.R
+                && Arrays.asList(Build.SUPPORTED_ABIS).contains("x86_64");
     }
 
     @Test
@@ -59,8 +69,11 @@ public class DosboxLaunchTest {
         ControllerBindings.defaults().saveActive(context);
         assertTrue(activeProfile.isFile());
 
+        final String[] args = isAndroid11X86Translator()
+                ? new String[] {"--version"}
+                : new String[] {"-c", "exit"};
         final Intent intent = new Intent(context, DosboxActivity.class)
-                .putExtra(DosboxActivity.EXTRA_ARGUMENTS, new String[] {"-c", "exit"})
+                .putExtra(DosboxActivity.EXTRA_ARGUMENTS, args)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(intent);
 

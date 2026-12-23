@@ -7,9 +7,11 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -44,8 +46,9 @@ public class SettingsActivityTest {
         try (ActivityScenario<SettingsActivity> scenario =
                      ActivityScenario.launch(SettingsActivity.class)) {
             onView(withText(R.string.settings_touch)).perform(scrollTo(), click());
-            onView(withText(R.string.touch_tablet_description)).perform(click());
-            onView(withText(R.string.touch_tablet)).check(matches(isDisplayed()));
+            onView(withText(R.string.touch_tablet_description)).inRoot(isDialog()).perform(click());
+            onView(withText(R.string.touch_tablet)).inRoot(not(isDialog()))
+                    .check(matches(isDisplayed()));
         }
         assertTrue(TouchSettings.isTabletMode(AppState.context()));
     }
