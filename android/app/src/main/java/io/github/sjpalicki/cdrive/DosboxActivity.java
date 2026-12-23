@@ -309,6 +309,12 @@ public class DosboxActivity extends SDLActivity {
     }
 
     @Override
+    public void finish() {
+        ControllerBindings.clearActive(this);
+        super.finish();
+    }
+
+    @Override
     protected void onDestroy() {
         if (menuDialog != null && menuDialog.isShowing()) {
             menuDialog.dismiss();

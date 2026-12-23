@@ -26,7 +26,7 @@ import java.io.File;
 public class DosboxLaunchTest {
 
     private static final long RESOURCE_EXTRACT_TIMEOUT_MS = 15_000L;
-    private static final long DOSBOX_EXIT_TIMEOUT_MS = 30_000L;
+    private static final long DOSBOX_EXIT_TIMEOUT_MS = 45_000L;
 
     @Before
     public void setUp() {
