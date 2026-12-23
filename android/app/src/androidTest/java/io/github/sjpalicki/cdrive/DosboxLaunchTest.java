@@ -38,12 +38,15 @@ public class DosboxLaunchTest {
         final Context context = AppState.context();
         final File filesDir = context.getFilesDir();
 
-        // Ensure bundled resources (shaders, fonts, layouts) are extracted just as in normal use
-        final File glshadersDir = new File(filesDir, "data/dosbox-staging/glshaders");
+        // Ensure bundled resources (shaders, fonts, layouts) finish extracting just as in normal use
+        final File shadersDir = new File(filesDir, "data/dosbox-staging/shaders");
         try (ActivityScenario<LauncherActivity> launcher =
                      ActivityScenario.launch(LauncherActivity.class)) {
             assertTrue("Bundled resources were not extracted in time",
-                       AppState.waitUntil(RESOURCE_EXTRACT_TIMEOUT_MS, glshadersDir::isDirectory));
+                       AppState.waitUntil(RESOURCE_EXTRACT_TIMEOUT_MS,
+                               () -> context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+                                               .getLong("resources_version", 0) != 0
+                                       && shadersDir.isDirectory()));
         }
 
         final File primaryConfig = new File(filesDir, "config/dosbox/dosbox-staging.conf");

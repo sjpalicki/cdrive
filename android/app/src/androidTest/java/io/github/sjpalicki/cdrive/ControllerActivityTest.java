@@ -3,14 +3,17 @@
 
 package io.github.sjpalicki.cdrive;
 
+import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.hasChildCount;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.equalTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -86,7 +89,9 @@ public class ControllerActivityTest {
         try (ActivityScenario<ControllerActivity> scenario =
                      ActivityScenario.launch(ControllerActivity.class)) {
             onView(withText(R.string.input_dpad)).perform(scrollTo(), click());
-            onView(withText(R.string.action_separate_buttons)).perform(click());
+            onData(equalTo(AppState.context().getString(R.string.action_separate_buttons)))
+                    .inRoot(isDialog())
+                    .perform(click());
             onView(withId(R.id.binding_list))
                     .check(matches(hasChildCount(ControllerBindings.INPUTS.length)));
         }
