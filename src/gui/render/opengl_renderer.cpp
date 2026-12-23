@@ -175,6 +175,14 @@ bool OpenGlRenderer::InitRenderer()
 	        SDL_GL_GetProcAddress("glBindSampler"));
 	glad_glSamplerParameteri = reinterpret_cast<PFNGLSAMPLERPARAMETERIPROC>(
 	        SDL_GL_GetProcAddress("glSamplerParameteri"));
+
+	if (!glad_glGenSamplers || !glad_glDeleteSamplers || !glad_glBindSampler ||
+	    !glad_glSamplerParameteri) {
+		LOG_ERR("OPENGL: Missing required OpenGL ES sampler functions");
+		SDL_GL_DestroyContext(context);
+		context = {};
+		return false;
+	}
 #endif
 
 #ifdef USE_DEBUG_CONTEXT
@@ -743,20 +751,26 @@ RenderedImage OpenGlRenderer::ReadPixelsPostShader(const DosBox::Rect output_rec
 
 #if defined(__ANDROID__)
 	// OpenGL ES only guarantees reading RGBA, so convert to BGR
-	std::vector<uint8_t> rgba(static_cast<size_t>(image.params.width) *
-	                          image.params.height * 4);
+	constexpr size_t RgbaBytesPerPixel = 4;
+	constexpr size_t BgrBytesPerPixel  = 3;
+
+	const auto rgba_size = static_cast<size_t>(image.params.width) *
+	                       static_cast<size_t>(image.params.height) *
+	                       RgbaBytesPerPixel;
+	capture_rgba_buf.resize(rgba_size);
 	glReadPixels(iroundf(output_rect_px.x),
 	             iroundf(output_rect_px.y),
 	             image.params.width,
 	             image.params.height,
 	             GL_RGBA,
 	             GL_UNSIGNED_BYTE,
-	             rgba.data());
+	             capture_rgba_buf.data());
 
-	for (size_t i = 0, j = 0; i < rgba.size(); i += 4, j += 3) {
-		image.image_data[j + 0] = rgba[i + 2];
-		image.image_data[j + 1] = rgba[i + 1];
-		image.image_data[j + 2] = rgba[i + 0];
+	for (size_t i = 0, j = 0; i < capture_rgba_buf.size();
+	     i += RgbaBytesPerPixel, j += BgrBytesPerPixel) {
+		image.image_data[j + 0] = capture_rgba_buf[i + 2];
+		image.image_data[j + 1] = capture_rgba_buf[i + 1];
+		image.image_data[j + 2] = capture_rgba_buf[i + 0];
 	}
 #else
 	glReadPixels(iroundf(output_rect_px.x),

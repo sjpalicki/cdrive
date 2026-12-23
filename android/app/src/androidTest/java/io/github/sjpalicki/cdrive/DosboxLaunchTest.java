@@ -1,0 +1,78 @@
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package io.github.sjpalicki.cdrive;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.content.Intent;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+
+// End-to-end smoke test for the native :dosbox process: verifies that
+// libmain.so loads, bundled resources and Nuked-SC55.clap are wired up,
+// DOSBox boots, writes its default primary config, runs "-c exit", and
+// cleans up active_controller.cfg on shutdown.
+@RunWith(AndroidJUnit4.class)
+public class DosboxLaunchTest {
+
+    private static final long RESOURCE_EXTRACT_TIMEOUT_MS = 15_000L;
+    private static final long DOSBOX_EXIT_TIMEOUT_MS = 30_000L;
+
+    @Before
+    public void setUp() {
+        AppState.reset();
+    }
+
+    @Test
+    public void launchesDosboxCreatesConfigAndExitsCleanly() {
+        final Context context = AppState.context();
+        final File filesDir = context.getFilesDir();
+
+        // Ensure bundled resources (shaders, fonts, layouts) are extracted just as in normal use
+        final File glshadersDir = new File(filesDir, "data/dosbox-staging/glshaders");
+        try (ActivityScenario<LauncherActivity> launcher =
+                     ActivityScenario.launch(LauncherActivity.class)) {
+            assertTrue("Bundled resources were not extracted in time",
+                       AppState.waitUntil(RESOURCE_EXTRACT_TIMEOUT_MS, glshadersDir::isDirectory));
+        }
+
+        final File primaryConfig = new File(filesDir, "config/dosbox/dosbox-staging.conf");
+        final File pluginLink = new File(filesDir, "data/dosbox-staging/plugins/Nuked-SC55.clap");
+        final File activeProfile = new File(filesDir, ControllerBindings.ACTIVE_FILE_NAME);
+        primaryConfig.delete();
+        pluginLink.delete();
+
+        // Seed an active per-game controller profile so we can verify DosboxActivity clears it
+        ControllerBindings.defaults().saveActive(context);
+        assertTrue(activeProfile.isFile());
+
+        final Intent intent = new Intent(context, DosboxActivity.class)
+                .putExtra(DosboxActivity.EXTRA_ARGUMENTS, new String[] {"-c", "exit"})
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(intent);
+
+        final boolean completed = AppState.waitUntil(
+                DOSBOX_EXIT_TIMEOUT_MS,
+                () -> primaryConfig.isFile() && primaryConfig.length() > 0
+                        && pluginLink.exists()
+                        && !activeProfile.exists());
+
+        assertTrue("Primary config should be created and non-empty",
+                   primaryConfig.isFile() && primaryConfig.length() > 0);
+        assertTrue("Nuked-SC55.clap plugin link should exist and resolve",
+                   pluginLink.exists());
+        assertFalse("active_controller.cfg should be cleared when DosboxActivity finishes",
+                    activeProfile.exists());
+        assertTrue("DosboxActivity should complete startup and exit within timeout", completed);
+    }
+}

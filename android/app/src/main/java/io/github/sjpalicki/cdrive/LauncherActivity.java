@@ -160,6 +160,7 @@ public class LauncherActivity extends AppCompatActivity {
         emptyView = findViewById(R.id.empty_view);
         listView = findViewById(R.id.game_list);
         addButton = findViewById(R.id.add_button);
+        ThemeSettings.enableEdgeToEdge(this, findViewById(R.id.app_bar), listView, addButton);
 
         adapter = new GameAdapter();
         listView.setLayoutManager(new LinearLayoutManager(this));

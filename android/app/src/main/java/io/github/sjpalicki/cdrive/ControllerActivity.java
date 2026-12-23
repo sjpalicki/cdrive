@@ -98,6 +98,8 @@ public class ControllerActivity extends AppCompatActivity {
         DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_controller);
+        ThemeSettings.enableEdgeToEdge(this, findViewById(R.id.app_bar),
+                                       findViewById(R.id.scroll_view), null);
 
         background = new BackgroundRunner(findViewById(R.id.progress));
 

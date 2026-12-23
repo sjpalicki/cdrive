@@ -34,11 +34,11 @@ public class DosboxActivity extends SDLActivity {
     public static final String EXTRA_CONTROLLER_PROFILE_URI = "controller_profile_uri";
 
     // Must match `Android::MenuAction` in src/platform/android/android.cpp
-    private static final int MENU_OPEN_MAPPER = 1;
-    private static final int MENU_TOGGLE_PAUSE = 2;
-    private static final int MENU_QUIT = 3;
-    private static final int MENU_RELOAD_SETTINGS = 4;
-    private static final int MENU_TAKE_SCREENSHOT = 5;
+    static final int MENU_OPEN_MAPPER = 1;
+    static final int MENU_TOGGLE_PAUSE = 2;
+    static final int MENU_QUIT = 3;
+    static final int MENU_RELOAD_SETTINGS = 4;
+    static final int MENU_TAKE_SCREENSHOT = 5;
 
     // Handled here rather than in native code
     private static final int MENU_TOGGLE_KEYBOARD = 100;

@@ -5,10 +5,12 @@ package io.github.sjpalicki.cdrive;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import androidx.test.core.app.ActivityScenario;
@@ -41,10 +43,31 @@ public class SettingsActivityTest {
     public void choosingTabletModeSavesIt() {
         try (ActivityScenario<SettingsActivity> scenario =
                      ActivityScenario.launch(SettingsActivity.class)) {
-            onView(withText(R.string.settings_touch)).perform(click());
+            onView(withText(R.string.settings_touch)).perform(scrollTo(), click());
             onView(withText(R.string.touch_tablet_description)).perform(click());
             onView(withText(R.string.touch_tablet)).check(matches(isDisplayed()));
         }
         assertTrue(TouchSettings.isTabletMode(AppState.context()));
+    }
+
+    @Test
+    public void choosingDarkThemeSavesIt() {
+        try (ActivityScenario<SettingsActivity> scenario =
+                     ActivityScenario.launch(SettingsActivity.class)) {
+            onView(withText(R.string.settings_theme)).perform(scrollTo(), click());
+            onView(withText(R.string.theme_dark)).perform(click());
+        }
+        assertEquals(ThemeSettings.MODE_DARK, ThemeSettings.getMode(AppState.context()));
+    }
+
+    @Test
+    public void aboutDialogShowsNoticeAndLicenseButton() {
+        try (ActivityScenario<SettingsActivity> scenario =
+                     ActivityScenario.launch(SettingsActivity.class)) {
+            onView(withText(R.string.settings_about_title)).perform(scrollTo(), click());
+            onView(withText(R.string.about_message)).check(matches(isDisplayed()));
+            onView(withText(R.string.about_license)).check(matches(isDisplayed()));
+            onView(withText(R.string.about_source)).check(matches(isDisplayed()));
+        }
     }
 }

@@ -153,6 +153,11 @@ private:
 	VideoMode curr_video_mode          = {};
 
 	std::unique_ptr<ShaderPipeline> shader_pipeline = {};
+
+#if defined(__ANDROID__)
+	// Reusable RGBA readback buffer for post-shader screenshots/video
+	std::vector<uint8_t> capture_rgba_buf = {};
+#endif
 };
 
 #endif // C_OPENGL

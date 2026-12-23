@@ -65,6 +65,8 @@ public class SettingsActivity extends AppCompatActivity {
         toolbar.setNavigationOnClickListener(v -> finish());
 
         list = findViewById(R.id.settings_list);
+        ThemeSettings.enableEdgeToEdge(this, findViewById(R.id.app_bar),
+                                       findViewById(R.id.scroll_view), null);
         background = new BackgroundRunner(findViewById(R.id.progress));
         pickRootFolder = registerForActivityResult(
                 new ActivityResultContracts.OpenDocumentTree(), this::onRootFolderPicked);

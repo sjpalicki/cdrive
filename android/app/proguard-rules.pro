@@ -77,3 +77,25 @@
     void hapticRumble(int, float, float, int);
     void hapticStop(int);
 }
+
+# CDrive JNI callbacks invoked from src/platform/android/*.cpp
+-keep,includedescriptorclasses class io.github.sjpalicki.cdrive.DosboxActivity {
+    public void showMenu();
+    public void toggleKeyboard();
+    public static native void nativeMenuAction(int);
+    public static native boolean nativeIsPaused();
+}
+
+-keep,includedescriptorclasses class io.github.sjpalicki.cdrive.SafBridge {
+    public static int open(java.lang.String, int);
+    public static long[] stat(java.lang.String);
+    public static java.lang.String[] list(java.lang.String);
+    public static int mkdir(java.lang.String);
+    public static int rmdir(java.lang.String);
+    public static int unlink(java.lang.String);
+    public static int rename(java.lang.String, java.lang.String);
+}
+
+-keep,includedescriptorclasses class io.github.sjpalicki.cdrive.PcKeyboardView {
+    private static native void nativeKey(java.lang.String, boolean);
+}

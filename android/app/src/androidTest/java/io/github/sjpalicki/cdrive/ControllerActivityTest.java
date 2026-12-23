@@ -8,13 +8,17 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.hasChildCount;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import com.google.android.material.appbar.MaterialToolbar;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -75,5 +79,45 @@ public class ControllerActivityTest {
         assertEquals("key:f10",
                      loaded.get(ControllerBindings.PLAYER2, ControllerBindings.INPUTS[0]));
         assertEquals(60, loaded.mouseSpeed());
+    }
+
+    @Test
+    public void dpadSeparateButtonsShowsAllDirectionRows() {
+        try (ActivityScenario<ControllerActivity> scenario =
+                     ActivityScenario.launch(ControllerActivity.class)) {
+            onView(withText(R.string.input_dpad)).perform(scrollTo(), click());
+            onView(withText(R.string.action_separate_buttons)).perform(click());
+            onView(withId(R.id.binding_list))
+                    .check(matches(hasChildCount(ControllerBindings.INPUTS.length)));
+        }
+        assertEquals(ControllerBindings.SEPARATE_BUTTONS,
+                     ControllerBindings.load(AppState.context())
+                             .get(ControllerBindings.PLAYER1, ControllerBindings.DPAD));
+    }
+
+    @Test
+    public void resetConfirmationRestoresDefaults() {
+        final ControllerBindings modified = ControllerBindings.defaults();
+        modified.set(ControllerBindings.PLAYER1, ControllerBindings.INPUTS[0],
+                     ControllerBindings.keyAction("f10"));
+        modified.setMouseSpeed(60);
+        modified.save(AppState.context());
+
+        try (ActivityScenario<ControllerActivity> scenario =
+                     ActivityScenario.launch(ControllerActivity.class)) {
+            scenario.onActivity(activity -> {
+                final MaterialToolbar toolbar = activity.findViewById(R.id.toolbar);
+                toolbar.showOverflowMenu();
+            });
+            onView(withText(R.string.controller_reset)).perform(click());
+            onView(withText(R.string.controller_reset_title)).check(matches(isDisplayed()));
+            onView(withId(android.R.id.button1)).perform(click());
+        }
+
+        final ControllerBindings restored = ControllerBindings.load(AppState.context());
+        assertEquals(ControllerBindings.DEFAULT_MOUSE_SPEED, restored.mouseSpeed());
+        assertEquals(ControllerBindings.defaults().get(
+                             ControllerBindings.PLAYER1, ControllerBindings.INPUTS[0]),
+                     restored.get(ControllerBindings.PLAYER1, ControllerBindings.INPUTS[0]));
     }
 }
