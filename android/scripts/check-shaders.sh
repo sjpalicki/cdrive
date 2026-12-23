@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# SPDX-FileCopyrightText:  2026-2026 DOSBox Staging for Android Contributors
+# SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Validates that every bundled GLSL shader in resources/shaders/ compiles cleanly

@@ -165,7 +165,7 @@ release tag (see `.github/workflows/android.yml`):
 
 ## Releases
 
-Pushing a tag named `android-v<version>`, for example `android-v0.84.0-1`,
+Pushing a tag named `v<version>`, for example `v0.84.0-1`,
 builds the APK and publishes it as a GitHub Release. The release is signed with
 the key stored in these repository secrets:
 

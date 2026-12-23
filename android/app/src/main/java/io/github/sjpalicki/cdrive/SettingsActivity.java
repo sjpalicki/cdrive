@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package io.github.sjpalicki.cdrive;
@@ -18,6 +18,11 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 
 // The app's settings. Actions that start DOSBox or close the app are handed
@@ -172,6 +177,9 @@ public class SettingsActivity extends AppCompatActivity {
         }
     }
 
+    private static final String LICENSE_NOTICE_ASSET = "licenses/LICENSE";
+    private static final String GPL3_LICENSE_ASSET = "licenses/GPL-3.0.txt";
+
     private void showAbout() {
         new MaterialAlertDialogBuilder(this)
                 .setIcon(R.mipmap.ic_launcher)
@@ -179,7 +187,40 @@ public class SettingsActivity extends AppCompatActivity {
                 .setMessage(R.string.about_message)
                 .setNeutralButton(R.string.about_source, (d, w) -> startActivity(
                         new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE_URL))))
+                .setNegativeButton(R.string.about_license, (d, w) -> showLicense())
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
+    }
+
+    private void showLicense() {
+        background.run(this::readBundledLicenses, text -> {
+            if (isFinishing() || isDestroyed() || text == null) {
+                return;
+            }
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.about_license_title)
+                    .setMessage(text)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+        });
+    }
+
+    private String readBundledLicenses() {
+        final StringBuilder out = new StringBuilder();
+        for (String asset : new String[] {LICENSE_NOTICE_ASSET, GPL3_LICENSE_ASSET}) {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(getAssets().open(asset), StandardCharsets.UTF_8))) {
+                if (out.length() > 0) {
+                    out.append("\n\n");
+                }
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    out.append(line).append('\n');
+                }
+            } catch (IOException e) {
+                Log.w(TAG, "Cannot read bundled license " + asset, e);
+            }
+        }
+        return out.length() > 0 ? out.toString() : null;
     }
 }

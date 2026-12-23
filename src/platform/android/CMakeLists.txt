@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Compiled into the shared library itself (not dosboxcommon) so the JNI entry
 # points are always kept by the linker
 target_sources(dosbox PRIVATE android.cpp controller.cpp saf_fs.cpp touchpad.cpp)

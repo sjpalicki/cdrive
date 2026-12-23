@@ -1,17 +1,23 @@
-// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package io.github.sjpalicki.cdrive;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.UriPermission;
 import android.net.Uri;
 import android.provider.DocumentsContract;
+import android.util.Log;
 
 import androidx.documentfile.provider.DocumentFile;
 
-// The user's DOSBox folder, picked once on first start. It holds:
+import java.util.HashSet;
+import java.util.Set;
+
+// The user's CDrive folder, picked once on first start. It holds:
 //
 //   Config/         the same files as DOSBox's config folder on Windows:
 //                   dosbox-staging.conf, the mapper file, and the folders
@@ -19,6 +25,8 @@ import androidx.documentfile.provider.DocumentFile;
 //   Applications/   the default place for DOS games and programs
 //   Captures/       screenshots and audio and video recordings
 public final class DosboxFolder {
+    private static final String TAG = LogTags.DOSBOX;
+
     public static final String CONFIG = "Config";
     public static final String APPLICATIONS = "Applications";
     public static final String CAPTURES = "Captures";
@@ -46,10 +54,11 @@ public final class DosboxFolder {
             return false;
         }
         final DocumentFile config = findOrCreateDir(root, CONFIG);
-        if (config == null || findOrCreateDir(root, APPLICATIONS) == null) {
+        if (config == null
+                || findOrCreateDir(root, APPLICATIONS) == null
+                || findOrCreateDir(root, CAPTURES) == null) {
             return false;
         }
-        findOrCreateDir(root, CAPTURES);
         for (String name : CONFIG_SUBFOLDERS) {
             findOrCreateDir(config, name);
         }
@@ -65,6 +74,7 @@ public final class DosboxFolder {
             return false;
         }
         ConfigSync.sync(context);
+        releaseUnusedPermissions(context);
         return true;
     }
 
@@ -88,14 +98,23 @@ public final class DosboxFolder {
         return (root != null) ? root.findFile(CONFIG) : null;
     }
 
+    // Direct document URI for Config/ without performing a SAF findFile() query
+    public static Uri getConfigUri(Context context) {
+        return getSubfolderUri(context, CONFIG);
+    }
+
     // Where the folder picker starts when adding an application
     public static Uri getApplicationsUri(Context context) {
+        return getSubfolderUri(context, APPLICATIONS);
+    }
+
+    private static Uri getSubfolderUri(Context context, String subfolder) {
         final Uri tree = get(context);
         if (tree == null) {
             return null;
         }
         final String id = StorageNames.childDocumentId(
-                DocumentsContract.getTreeDocumentId(tree), APPLICATIONS);
+                DocumentsContract.getTreeDocumentId(tree), subfolder);
         return DocumentsContract.buildDocumentUriUsingTree(tree, id);
     }
 
@@ -110,9 +129,59 @@ public final class DosboxFolder {
         try {
             context.getContentResolver().takePersistableUriPermission(uri, flags);
         } catch (SecurityException e) {
-            // Read-only documents only grant read access
-            context.getContentResolver().takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // Read-only or non-persistable providers may reject write or all persistable grants
+            try {
+                context.getContentResolver().takePersistableUriPermission(
+                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException fallbackError) {
+                Log.w(TAG, "Cannot persist access to " + uri, fallbackError);
+            }
+        }
+    }
+
+    // Releases persisted SAF permissions that are no longer referenced by the root
+    // folder or any saved game entry so the app doesn't exhaust Android's grant quota.
+    static void releaseUnusedPermissions(Context context) {
+        final Set<Uri> inUse = new HashSet<>();
+        final Uri root = get(context);
+        if (root != null) {
+            inUse.add(root);
+        }
+        final GameLibrary library = new GameLibrary(context);
+        for (GameEntry entry : library.getGames()) {
+            if (entry.folderUri != null && !entry.folderUri.isEmpty()) {
+                inUse.add(Uri.parse(entry.folderUri));
+            }
+            if (entry.iconUri != null && !entry.iconUri.isEmpty()) {
+                inUse.add(Uri.parse(entry.iconUri));
+            }
+            for (String config : entry.configUris) {
+                if (config != null && !config.isEmpty()) {
+                    inUse.add(Uri.parse(config));
+                }
+            }
+        }
+        final ContentResolver resolver = context.getContentResolver();
+        for (UriPermission permission : resolver.getPersistedUriPermissions()) {
+            final Uri uri = permission.getUri();
+            if (inUse.contains(uri)) {
+                continue;
+            }
+            int flags = 0;
+            if (permission.isReadPermission()) {
+                flags |= Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            }
+            if (permission.isWritePermission()) {
+                flags |= Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            }
+            if (flags == 0) {
+                continue;
+            }
+            try {
+                resolver.releasePersistableUriPermission(uri, flags);
+            } catch (SecurityException e) {
+                Log.w(TAG, "Cannot release permission for " + uri, e);
+            }
         }
     }
 

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package io.github.sjpalicki.cdrive;
@@ -9,8 +9,6 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.database.Cursor;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
@@ -27,7 +25,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.documentfile.provider.DocumentFile;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -40,15 +37,17 @@ import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 // The application library: lists the DOS applications, lets the user add and
-// edit them, and starts DOSBox. On first start, it asks for the user's DOSBox
+// edit them, and starts DOSBox. On first start, it asks for the user's CDrive
 // folder (see DosboxFolder).
 public class LauncherActivity extends AppCompatActivity {
 
@@ -66,15 +65,28 @@ public class LauncherActivity extends AppCompatActivity {
     // cache folder
     private static final String RUN_DIR = "run";
     private static final String CONFIG_COPY_NAME_FORMAT = "%02d-%s";
+    private static final String CONFIG_LABEL_FORMAT = "%d. %s";
+    private static final String FALLBACK_CONFIG_NAME = "config.conf";
 
     private static final String ICON_EXTENSION = ".ico";
     private static final String[] ICON_MIME_TYPES = {"image/*", StorageNames.BINARY_MIME_TYPE};
     private static final String[] ANY_MIME_TYPE = {"*/*"};
 
+    private static final String[] ICON_SCAN_COLUMNS = {
+        Document.COLUMN_DOCUMENT_ID,
+        Document.COLUMN_DISPLAY_NAME,
+        Document.COLUMN_MIME_TYPE,
+    };
+    private static final int ICON_COL_ID = 0;
+    private static final int ICON_COL_NAME = 1;
+    private static final int ICON_COL_MIME = 2;
+
     // Sent by DosboxActivity to close the app after DOSBox has shut down
     static final String EXTRA_QUIT = "quit";
 
     private BackgroundRunner background;
+    private IconLoader iconLoader;
+    private final Map<String, String> displayNameCache = new HashMap<>();
 
     private GameLibrary library;
     private GameAdapter adapter;
@@ -83,9 +95,11 @@ public class LauncherActivity extends AppCompatActivity {
     private RecyclerView listView;
     private ExtendedFloatingActionButton addButton;
 
-    // The entry being added or edited, and its panel
+    // The entry being added or edited, its panel, and a monotonic session token
     private GameEntry editing;
     private View editorView;
+    private int editorSessionId = 0;
+    private boolean isLaunching = false;
 
     private ActivityResultLauncher<Uri> pickRootFolder;
     private ActivityResultLauncher<Uri> pickAppFolder;
@@ -115,6 +129,7 @@ public class LauncherActivity extends AppCompatActivity {
         });
 
         background = new BackgroundRunner(findViewById(R.id.progress));
+        iconLoader = new IconLoader(this);
         setupView = findViewById(R.id.setup_view);
         emptyView = findViewById(R.id.empty_view);
         listView = findViewById(R.id.game_list);
@@ -144,10 +159,11 @@ public class LauncherActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        isLaunching = false;
         if (library == null) {
             return;
         }
-        // The DOSBox folder can change in the settings
+        // The CDrive folder can change in the settings
         updateViews();
         // Brings changes DOSBox made to its config files back to the
         // user's folder
@@ -158,6 +174,9 @@ public class LauncherActivity extends AppCompatActivity {
     protected void onDestroy() {
         if (background != null) {
             background.shutdown();
+        }
+        if (iconLoader != null) {
+            iconLoader.shutdown();
         }
         super.onDestroy();
     }
@@ -196,7 +215,7 @@ public class LauncherActivity extends AppCompatActivity {
                 .show();
     }
 
-    // The DOSBox folder
+    // The CDrive folder
 
     private void onRootFolderPicked(Uri treeUri) {
         if (treeUri == null) {
@@ -231,12 +250,17 @@ public class LauncherActivity extends AppCompatActivity {
     }
 
     private void run(GameEntry game, DosboxArguments arguments) {
+        if (isLaunching) {
+            return;
+        }
+        isLaunching = true;
+
         final List<String> roots = new ArrayList<>();
         if (game != null) {
             roots.add(game.folderUri);
             arguments.mountAsDriveC(SafBridge.rootPath(roots.size() - 1));
         }
-        // Screenshots and recordings go to the Captures folder in the DOSBox
+        // Screenshots and recordings go to the Captures folder in the CDrive
         // folder, like the "capture" folder next to DOSBox on the desktop
         final Uri dosboxRoot = DosboxFolder.get(this);
         if (dosboxRoot != null) {
@@ -252,6 +276,7 @@ public class LauncherActivity extends AppCompatActivity {
             return (game == null) || copyConfigs(game, arguments);
         }, success -> {
             if (!Boolean.TRUE.equals(success)) {
+                isLaunching = false;
                 showMessage(R.string.config_missing);
                 return;
             }
@@ -266,22 +291,18 @@ public class LauncherActivity extends AppCompatActivity {
     // configs are passed to it, in order
     private boolean copyConfigs(GameEntry game, DosboxArguments arguments) {
         final File runDir = new File(getCacheDir(), RUN_DIR);
-        final File[] old = runDir.listFiles();
-        if (old != null) {
-            for (File file : old) {
-                file.delete();
-            }
-        }
+        IoUtils.clearDirectory(runDir);
         if (!runDir.isDirectory() && !runDir.mkdirs()) {
             return false;
         }
         for (int i = 0; i < game.configUris.size(); ++i) {
             final Uri uri = Uri.parse(game.configUris.get(i));
+            final String safeName = sanitizeConfigFilename(queryDisplayName(uri));
             final File target = new File(runDir, String.format(
-                    Locale.ROOT, CONFIG_COPY_NAME_FORMAT, i, displayName(uri)));
+                    Locale.ROOT, CONFIG_COPY_NAME_FORMAT, i, safeName));
             try {
-                ConfigSync.copy(getContentResolver().openInputStream(uri),
-                                new FileOutputStream(target));
+                IoUtils.copyToFileAtomically(
+                        () -> getContentResolver().openInputStream(uri), target);
             } catch (IOException | SecurityException e) {
                 Log.e(TAG, "Cannot read config " + uri, e);
                 return false;
@@ -289,6 +310,33 @@ public class LauncherActivity extends AppCompatActivity {
             arguments.conf(target.getPath());
         }
         return true;
+    }
+
+    // Strips path separators and unsafe characters so SAF document IDs like
+    // "primary:CDrive/foo.conf" can never turn into nested or invalid cache paths
+    static String sanitizeConfigFilename(String rawName) {
+        if (rawName == null || rawName.isEmpty()) {
+            return FALLBACK_CONFIG_NAME;
+        }
+        final int lastSlash = Math.max(rawName.lastIndexOf('/'), rawName.lastIndexOf('\\'));
+        final int lastColon = rawName.lastIndexOf(':');
+        final int start = Math.max(lastSlash, lastColon) + 1;
+        final String base = rawName.substring(start).trim();
+        final StringBuilder safe = new StringBuilder(base.length());
+        for (int i = 0; i < base.length(); ++i) {
+            final char c = base.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_') {
+                safe.append(c);
+            } else {
+                safe.append('_');
+            }
+        }
+        final String result = safe.toString();
+        if (result.isEmpty() || result.equals(".") || result.equals("..")) {
+            return FALLBACK_CONFIG_NAME;
+        }
+        return result;
     }
 
     // The list
@@ -342,19 +390,7 @@ public class LauncherActivity extends AppCompatActivity {
     }
 
     private void setIcon(ImageView view, String iconUri) {
-        Bitmap bitmap = null;
-        if (iconUri != null && !iconUri.isEmpty()) {
-            try (InputStream in = getContentResolver().openInputStream(Uri.parse(iconUri))) {
-                bitmap = BitmapFactory.decodeStream(in);
-            } catch (Exception e) {
-                Log.w(TAG, "Cannot load icon " + iconUri + ": " + e);
-            }
-        }
-        if (bitmap != null) {
-            view.setImageBitmap(bitmap);
-        } else {
-            view.setImageResource(R.mipmap.ic_launcher);
-        }
+        iconLoader.load(view, iconUri, R.mipmap.ic_launcher);
     }
 
     // The add and edit panel
@@ -362,6 +398,7 @@ public class LauncherActivity extends AppCompatActivity {
     private void showEditor(GameEntry game) {
         final boolean isNew = (game == null);
         editing = isNew ? new GameEntry() : game.copy();
+        final int sessionId = ++editorSessionId;
 
         editorView = LayoutInflater.from(this).inflate(R.layout.dialog_edit_game, null);
         final TextInputEditText nameInput = editorView.findViewById(R.id.name_input);
@@ -386,9 +423,16 @@ public class LauncherActivity extends AppCompatActivity {
             builder.setNeutralButton(R.string.delete, (d, w) -> {
                 library.remove(editing);
                 updateViews();
+                background.run(() -> DosboxFolder.releaseUnusedPermissions(this));
             });
         }
         final AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(d -> {
+            if (editorSessionId == sessionId) {
+                editorView = null;
+                editing = null;
+            }
+        });
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
                     editing.name = String.valueOf(nameInput.getText()).trim();
@@ -403,22 +447,25 @@ public class LauncherActivity extends AppCompatActivity {
                     }
                     library.put(editing);
                     updateViews();
+                    background.run(() -> DosboxFolder.releaseUnusedPermissions(this));
                     dialog.dismiss();
                 }));
         dialog.show();
     }
 
     private void refreshEditor() {
-        if (editorView == null) {
+        if (editorView == null || editing == null) {
             return;
         }
         ((TextView) editorView.findViewById(R.id.path_text)).setText(
                 describeFolder(editing.folderUri));
 
+        final Set<String> unresolvedUris = new LinkedHashSet<>();
+
         setIcon(editorView.findViewById(R.id.icon_preview), editing.iconUri);
         ((TextView) editorView.findViewById(R.id.icon_text)).setText(
                 editing.iconUri.isEmpty() ? getString(R.string.no_icon_chosen)
-                                          : displayName(Uri.parse(editing.iconUri)));
+                                          : cachedDisplayName(editing.iconUri, unresolvedUris));
 
         final LinearLayout configList = editorView.findViewById(R.id.config_list);
         configList.removeAllViews();
@@ -426,14 +473,51 @@ public class LauncherActivity extends AppCompatActivity {
             final String config = editing.configUris.get(i);
             final View row = LayoutInflater.from(this).inflate(R.layout.item_config, configList,
                                                                false);
+            final String label = cachedDisplayName(config, unresolvedUris);
             ((TextView) row.findViewById(R.id.config_name)).setText(
-                    String.format(Locale.ROOT, "%d. %s", i + 1, displayName(Uri.parse(config))));
+                    String.format(Locale.ROOT, CONFIG_LABEL_FORMAT, i + 1, label));
             row.findViewById(R.id.remove_button).setOnClickListener(v -> {
                 editing.configUris.remove(config);
                 refreshEditor();
             });
             configList.addView(row);
         }
+
+        if (!unresolvedUris.isEmpty()) {
+            final int sessionId = editorSessionId;
+            background.run(() -> {
+                final Map<String, String> resolved = new HashMap<>();
+                for (String uriStr : unresolvedUris) {
+                    resolved.put(uriStr, queryDisplayName(Uri.parse(uriStr)));
+                }
+                return resolved;
+            }, resolved -> {
+                if (resolved == null || resolved.isEmpty()) {
+                    return;
+                }
+                displayNameCache.putAll(resolved);
+                if (editorSessionId == sessionId && editorView != null && editing != null) {
+                    refreshEditor();
+                }
+            });
+        }
+    }
+
+    private String cachedDisplayName(String uriString, Set<String> unresolvedOut) {
+        final String cached = displayNameCache.get(uriString);
+        if (cached != null) {
+            return cached;
+        }
+        unresolvedOut.add(uriString);
+        return fallbackDisplayName(Uri.parse(uriString));
+    }
+
+    private static String fallbackDisplayName(Uri uri) {
+        final String segment = uri.getLastPathSegment();
+        if (segment == null || segment.isEmpty()) {
+            return uri.toString();
+        }
+        return StorageNames.lastPathComponent(segment);
     }
 
     private void onAppFolderPicked(Uri treeUri) {
@@ -453,26 +537,46 @@ public class LauncherActivity extends AppCompatActivity {
             ((TextInputEditText) editorView.findViewById(R.id.name_input)).setText(editing.name);
         }
         if (editing.iconUri.isEmpty()) {
+            final int sessionId = editorSessionId;
+            final GameEntry target = editing;
             background.run(() -> findIcon(treeUri), icon -> {
-                editing.iconUri = (icon != null) ? icon : "";
-                refreshEditor();
+                if (editorSessionId != sessionId || editing != target
+                        || !target.iconUri.isEmpty()) {
+                    return;
+                }
+                if (icon != null && !icon.isEmpty()) {
+                    target.iconUri = icon;
+                    refreshEditor();
+                }
             });
         }
         refreshEditor();
     }
 
-    // Uses the first .ico file in the folder as the default icon
+    // Uses the first .ico file in the folder as the default icon (single bulk SAF query)
     private String findIcon(Uri treeUri) {
-        final DocumentFile folder = DocumentFile.fromTreeUri(this, treeUri);
-        if (folder == null) {
-            return "";
-        }
-        for (DocumentFile file : folder.listFiles()) {
-            final String name = file.getName();
-            if (file.isFile() && name != null
-                    && name.toLowerCase(Locale.ROOT).endsWith(ICON_EXTENSION)) {
-                return file.getUri().toString();
+        final String treeDocId = DocumentsContract.getTreeDocumentId(treeUri);
+        final Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, treeDocId);
+        try (Cursor cursor = getContentResolver().query(
+                childrenUri, ICON_SCAN_COLUMNS, null, null, null)) {
+            if (cursor == null) {
+                return "";
             }
+            while (cursor.moveToNext()) {
+                final String mime = cursor.getString(ICON_COL_MIME);
+                if (Document.MIME_TYPE_DIR.equals(mime)) {
+                    continue;
+                }
+                final String name = cursor.getString(ICON_COL_NAME);
+                final String docId = cursor.getString(ICON_COL_ID);
+                if (docId != null && name != null
+                        && name.toLowerCase(Locale.ROOT).endsWith(ICON_EXTENSION)) {
+                    return DocumentsContract.buildDocumentUriUsingTree(treeUri, docId).toString();
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Cannot scan folder for icons: " + treeUri, e);
         }
         return "";
     }
@@ -498,16 +602,19 @@ public class LauncherActivity extends AppCompatActivity {
         refreshEditor();
     }
 
-    private String displayName(Uri uri) {
+    private String queryDisplayName(Uri uri) {
         try (Cursor cursor = getContentResolver().query(
                 uri, new String[] {Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
-                return cursor.getString(0);
+                final String name = cursor.getString(0);
+                if (name != null && !name.isEmpty()) {
+                    return name;
+                }
             }
         } catch (Exception e) {
             Log.w(TAG, "Cannot read the name of " + uri + ": " + e);
         }
-        return uri.getLastPathSegment();
+        return fallbackDisplayName(uri);
     }
 
     // Resources
@@ -540,7 +647,7 @@ public class LauncherActivity extends AppCompatActivity {
             throws IOException {
         final String[] children = assets.list(assetPath);
         if (children == null || children.length == 0) {
-            ConfigSync.copy(assets.open(assetPath), new FileOutputStream(target));
+            IoUtils.copyToFileAtomically(() -> assets.open(assetPath), target);
             return;
         }
         if (!target.isDirectory() && !target.mkdirs()) {

@@ -8,6 +8,7 @@
     <string name="root_setup_failed">Couldn\'t set up the folder. Try another one.</string>
     <string name="unsupported_folder">This location isn\'t supported. Choose a folder on the internal storage or an SD card.</string>
     <string name="internal_storage">Internal storage</string>
+    <string name="documents_storage">Documents</string>
     <string name="sd_card">SD card (%1$s)</string>
 
     <string name="library_empty">No applications yet. Press New to add your first DOS game or program.</string>
@@ -35,6 +36,8 @@
     <string name="settings_dosbox_prompt">Open the DOS prompt</string>
     <string name="about_message">CDrive is a DOS emulator for Android, built on DOSBox Staging. It is not made or endorsed by the DOSBox Staging team.\n\nCDrive is free software under the GNU General Public License, version 3 or later. DOSBox Staging is free software under version 2 or later of the same license. The source code is at github.com/sjpalicki/cdrive.</string>
     <string name="about_source">Source code</string>
+    <string name="about_license">License</string>
+    <string name="about_license_title">License</string>
 
     <string name="menu_keyboard">Show keyboard</string>
     <string name="menu_pause">Pause or resume</string>

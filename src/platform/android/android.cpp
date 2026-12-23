@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "platform/android/android.h"

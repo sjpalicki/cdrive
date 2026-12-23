@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package io.github.sjpalicki.cdrive;
@@ -13,8 +13,9 @@ import android.provider.DocumentsContract.Document;
 import android.util.Log;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 // File access for DOSBox to folders picked with the Storage Access Framework.
@@ -28,14 +29,27 @@ public final class SafBridge {
     private static final String TAG = LogTags.DOSBOX;
     private static final String PREFIX = "/saf/";
 
-    // From the Linux <fcntl.h>
-    static final int O_ACCMODE = 3;
-    static final int O_WRONLY = 1;
-    static final int O_RDWR = 2;
-    static final int O_CREAT = 0100;
-    static final int O_EXCL = 0200;
-    static final int O_TRUNC = 01000;
-    static final int O_APPEND = 02000;
+    // Platform-independent open flags translated from <fcntl.h> in saf_fs.cpp
+    static final int OPEN_READ = 0;
+    static final int OPEN_WRITE = 1 << 0;
+    static final int OPEN_READ_WRITE = 1 << 1;
+    static final int OPEN_ACCESS_MASK = OPEN_WRITE | OPEN_READ_WRITE;
+    static final int OPEN_CREATE = 1 << 2;
+    static final int OPEN_EXCLUSIVE = 1 << 3;
+    static final int OPEN_TRUNCATE = 1 << 4;
+    static final int OPEN_APPEND = 1 << 5;
+
+    // Status/error codes returned to saf_fs.cpp (open() returns >= 0 fd on success)
+    static final int STATUS_OK = 0;
+    static final int ERR_IO = -1;
+    static final int ERR_NO_ENTRY = -2;
+    static final int ERR_EXISTS = -3;
+    static final int ERR_IS_DIR = -4;
+    static final int ERR_NOT_DIR = -5;
+    static final int ERR_NOT_EMPTY = -6;
+    static final int ERR_ACCESS = -7;
+    static final int ERR_INVALID = -8;
+    static final int ERR_CROSS_DEVICE = -9;
 
     // The fields of the arrays stat() returns; must match saf_fs.cpp
     static final int STAT_IS_DIRECTORY = 0;
@@ -46,6 +60,11 @@ public final class SafBridge {
     // The prefixes of the entries list() returns; must match saf_fs.cpp
     static final String DIRECTORY_ENTRY_PREFIX = "d/";
     static final String FILE_ENTRY_PREFIX = "f/";
+
+    // Bounded LRU cache for stat results from directory listings and queries
+    private static final int MAX_STAT_CACHE_ENTRIES = 4096;
+    private static final int INITIAL_CACHE_CAPACITY = 64;
+    private static final float CACHE_LOAD_FACTOR = 0.75f;
 
     // The columns of the queries, in the order of their indices
     private static final String[] STAT_COLUMNS = {
@@ -67,8 +86,14 @@ public final class SafBridge {
     private static ContentResolver resolver;
     private static List<Uri> roots = new ArrayList<>();
 
-    // File info from the last directory listings, cleared on every change
-    private static final Map<String, long[]> statCache = new HashMap<>();
+    // File info from recent listings/stats, keyed case-insensitively and cleared on changes
+    private static final Map<String, long[]> statCache =
+            new LinkedHashMap<String, long[]>(INITIAL_CACHE_CAPACITY, CACHE_LOAD_FACTOR, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, long[]> eldest) {
+                    return size() > MAX_STAT_CACHE_ENTRIES;
+                }
+            };
 
     private SafBridge() {}
 
@@ -90,9 +115,45 @@ public final class SafBridge {
     // Path resolution
 
     private static final class Location {
+        int rootIndex;
         Uri tree;
+        String treeDocumentId;
         String documentId;
         String relativePath;
+
+        Location parent() {
+            if (relativePath.isEmpty()) {
+                return null;
+            }
+            final int slash = relativePath.lastIndexOf('/');
+            final String parentRel = (slash < 0) ? "" : relativePath.substring(0, slash);
+            return withRelativePath(parentRel);
+        }
+
+        String name() {
+            if (relativePath.isEmpty()) {
+                return "";
+            }
+            final int slash = relativePath.lastIndexOf('/');
+            return (slash < 0) ? relativePath : relativePath.substring(slash + 1);
+        }
+
+        Location child(String childName) {
+            final String childRel = relativePath.isEmpty()
+                    ? childName
+                    : relativePath + "/" + childName;
+            return withRelativePath(normalise(childRel));
+        }
+
+        private Location withRelativePath(String rel) {
+            final Location other = new Location();
+            other.rootIndex = rootIndex;
+            other.tree = tree;
+            other.treeDocumentId = treeDocumentId;
+            other.relativePath = rel;
+            other.documentId = StorageNames.childDocumentId(treeDocumentId, rel);
+            return other;
+        }
     }
 
     // Drops empty and "." path components and resolves ".." ones, which
@@ -114,6 +175,27 @@ public final class SafBridge {
         return String.join("/", parts);
     }
 
+    // Normalises a full "/saf/<index>/..." path without requiring init()
+    static String normaliseSafPath(String path) {
+        if (path == null || !path.startsWith(PREFIX)) {
+            return null;
+        }
+        final String rest = path.substring(PREFIX.length());
+        final int slash = rest.indexOf('/');
+        final String indexText = (slash < 0) ? rest : rest.substring(0, slash);
+        final int index;
+        try {
+            index = Integer.parseInt(indexText);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (index < 0) {
+            return null;
+        }
+        final String relative = normalise((slash < 0) ? "" : rest.substring(slash + 1));
+        return relative.isEmpty() ? PREFIX + index : PREFIX + index + "/" + relative;
+    }
+
     private static Location resolve(String path) {
         if (path == null || !path.startsWith(PREFIX)) {
             return null;
@@ -131,11 +213,12 @@ public final class SafBridge {
             return null;
         }
         final Location location = new Location();
+        location.rootIndex = index;
         location.tree = roots.get(index);
+        location.treeDocumentId = DocumentsContract.getTreeDocumentId(location.tree);
         location.relativePath = normalise((slash < 0) ? "" : rest.substring(slash + 1));
-
         location.documentId = StorageNames.childDocumentId(
-                DocumentsContract.getTreeDocumentId(location.tree), location.relativePath);
+                location.treeDocumentId, location.relativePath);
         return location;
     }
 
@@ -143,47 +226,59 @@ public final class SafBridge {
         return DocumentsContract.buildDocumentUriUsingTree(location.tree, location.documentId);
     }
 
-    private static String withoutTrailingSlash(String path) {
-        return path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
-    }
-
+    // Returns the normalised parent SAF path, or null for a root ("/saf/<index>") or invalid path
     static String parentPath(String path) {
-        final String trimmed = withoutTrailingSlash(path);
-        return trimmed.substring(0, trimmed.lastIndexOf('/'));
+        final String normalised = normaliseSafPath(path);
+        if (normalised == null) {
+            return null;
+        }
+        final String rest = normalised.substring(PREFIX.length());
+        final int slash = rest.indexOf('/');
+        if (slash < 0) {
+            return null;
+        }
+        return normalised.substring(0, normalised.lastIndexOf('/'));
     }
 
+    // Returns the final path component after normalisation, or "" for a root or invalid path
     static String fileName(String path) {
-        final String trimmed = withoutTrailingSlash(path);
-        return trimmed.substring(trimmed.lastIndexOf('/') + 1);
+        final String normalised = normaliseSafPath(path);
+        if (normalised == null) {
+            return "";
+        }
+        final String rest = normalised.substring(PREFIX.length());
+        final int slash = rest.indexOf('/');
+        if (slash < 0) {
+            return "";
+        }
+        return normalised.substring(normalised.lastIndexOf('/') + 1);
     }
 
-    // The ContentResolver mode for POSIX open() flags
+    // The ContentResolver mode for platform-independent OPEN_* flags
     static String openMode(int flags) {
-        final int access = flags & O_ACCMODE;
-        final boolean truncate = (flags & O_TRUNC) != 0;
-        if (access == O_RDWR) {
+        final int access = flags & OPEN_ACCESS_MASK;
+        final boolean truncate = (flags & OPEN_TRUNCATE) != 0;
+        if (access == OPEN_READ_WRITE) {
+            // Android's ContentResolver doesn't support "rwa"; saf_fs.cpp
+            // applies O_APPEND to the detached fd when OPEN_APPEND is set
             return truncate ? "rwt" : "rw";
         }
-        if (access == O_WRONLY) {
-            return truncate ? "wt" : ((flags & O_APPEND) != 0 ? "wa" : "w");
+        if (access == OPEN_WRITE) {
+            return truncate ? "wt" : ((flags & OPEN_APPEND) != 0 ? "wa" : "w");
         }
         return "r";
     }
 
     private static String cacheKey(Location location) {
-        return location.tree + "|" + location.documentId;
+        return location.tree + "|" + location.documentId.toLowerCase(Locale.ROOT);
     }
 
-    // Called from native code
-
-    // Returns { is_directory, size_bytes, last_modified_ms }, or null if the
-    // path doesn't exist
-    public static synchronized long[] stat(String path) {
-        final Location location = resolve(path);
-        if (location == null) {
+    private static long[] statLocation(Location location) {
+        if (resolver == null || location == null) {
             return null;
         }
-        final long[] cached = statCache.get(cacheKey(location));
+        final String key = cacheKey(location);
+        final long[] cached = statCache.get(key);
         if (cached != null) {
             return cached;
         }
@@ -192,12 +287,53 @@ public final class SafBridge {
             if (cursor == null || !cursor.moveToFirst()) {
                 return null;
             }
-            return toStat(cursor.getString(STAT_MIME_TYPE_COLUMN),
-                          cursor.getLong(STAT_SIZE_COLUMN),
-                          cursor.getLong(STAT_LAST_MODIFIED_COLUMN));
+            final long[] info = toStat(cursor.getString(STAT_MIME_TYPE_COLUMN),
+                                       cursor.getLong(STAT_SIZE_COLUMN),
+                                       cursor.getLong(STAT_LAST_MODIFIED_COLUMN));
+            statCache.put(key, info);
+            return info;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static String[] listLocation(Location location) {
+        if (resolver == null || location == null) {
+            return null;
+        }
+        final Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                location.tree, location.documentId);
+
+        final List<String> entries = new ArrayList<>();
+        try (Cursor cursor = resolver.query(childrenUri, LIST_COLUMNS, null, null, null)) {
+            if (cursor == null) {
+                return null;
+            }
+            while (cursor.moveToNext()) {
+                final String name = cursor.getString(LIST_NAME_COLUMN);
+                if (name == null || name.isEmpty()) {
+                    continue;
+                }
+                final long[] info = toStat(cursor.getString(LIST_MIME_TYPE_COLUMN),
+                                           cursor.getLong(LIST_SIZE_COLUMN),
+                                           cursor.getLong(LIST_LAST_MODIFIED_COLUMN));
+                entries.add((isDirectory(info) ? DIRECTORY_ENTRY_PREFIX : FILE_ENTRY_PREFIX)
+                            + name);
+
+                statCache.put(cacheKey(location.child(name)), info);
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return entries.toArray(new String[0]);
+    }
+
+    // Called from native code
+
+    // Returns { is_directory, size_bytes, last_modified_ms }, or null if the
+    // path doesn't exist
+    public static synchronized long[] stat(String path) {
+        return statLocation(resolve(path));
     }
 
     private static long[] toStat(String mimeType, long size, long lastModified) {
@@ -216,159 +352,251 @@ public final class SafBridge {
     // Returns the entries as "d/<name>" for directories and "f/<name>" for
     // files, or null if the path isn't a directory
     public static synchronized String[] list(String path) {
-        final Location location = resolve(path);
-        if (location == null) {
-            return null;
-        }
-        final Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
-                location.tree, location.documentId);
-        final String basePath = path.endsWith("/") ? path : path + "/";
-
-        final List<String> entries = new ArrayList<>();
-        try (Cursor cursor = resolver.query(childrenUri, LIST_COLUMNS, null, null, null)) {
-            if (cursor == null) {
-                return null;
-            }
-            while (cursor.moveToNext()) {
-                final String name = cursor.getString(LIST_NAME_COLUMN);
-                final long[] info = toStat(cursor.getString(LIST_MIME_TYPE_COLUMN),
-                                           cursor.getLong(LIST_SIZE_COLUMN),
-                                           cursor.getLong(LIST_LAST_MODIFIED_COLUMN));
-                entries.add((isDirectory(info) ? DIRECTORY_ENTRY_PREFIX : FILE_ENTRY_PREFIX)
-                            + name);
-
-                final Location child = resolve(basePath + name);
-                if (child != null) {
-                    statCache.put(cacheKey(child), info);
-                }
-            }
-        } catch (Exception e) {
-            return null;
-        }
-        return entries.toArray(new String[0]);
+        return listLocation(resolve(path));
     }
 
-    // Opens a file with POSIX open() flags; returns a file descriptor or -1
+    // Opens a file with OPEN_* flags; returns a file descriptor (>= 0) or a negative ERR_* code
     public static synchronized int open(String path, int flags) {
+        if (resolver == null) {
+            return ERR_IO;
+        }
         final Location location = resolve(path);
         if (location == null) {
-            return -1;
+            return ERR_NO_ENTRY;
         }
-        final long[] info = stat(path);
+        final long[] info = statLocation(location);
         if (info != null && isDirectory(info)) {
-            return -1;
+            return ERR_IS_DIR;
         }
-        final boolean create = (flags & O_CREAT) != 0;
-        if (info != null && create && (flags & O_EXCL) != 0) {
-            return -1;
+        final boolean create = (flags & OPEN_CREATE) != 0;
+        if (info != null && create && (flags & OPEN_EXCLUSIVE) != 0) {
+            return ERR_EXISTS;
         }
-        final int access = flags & O_ACCMODE;
-        if (access != 0 || create) {
+        final int access = flags & OPEN_ACCESS_MASK;
+        if (access != OPEN_READ || create) {
             statCache.clear();
         }
 
         Uri uri = documentUri(location);
         if (info == null) {
             if (!create) {
-                return -1;
+                return ERR_NO_ENTRY;
             }
-            uri = createDocument(path, StorageNames.BINARY_MIME_TYPE);
+            final Location parent = location.parent();
+            if (parent == null || statLocation(parent) == null) {
+                return ERR_NO_ENTRY;
+            }
+            uri = createDocument(parent, location.name(), StorageNames.BINARY_MIME_TYPE);
             if (uri == null) {
-                return -1;
+                return ERR_ACCESS;
             }
         }
 
         try {
             final ParcelFileDescriptor descriptor =
                     resolver.openFileDescriptor(uri, openMode(flags));
-            return (descriptor != null) ? descriptor.detachFd() : -1;
+            return (descriptor != null) ? descriptor.detachFd() : ERR_IO;
         } catch (Exception e) {
             Log.w(TAG, "Cannot open " + path + ": " + e);
-            return -1;
+            return ERR_ACCESS;
         }
     }
 
-    private static Uri createDocument(String path, String mimeType) {
-        final Location parent = resolve(parentPath(path));
-        if (parent == null) {
+    private static Uri createDocument(Location parent, String name, String mimeType) {
+        if (parent == null || name.isEmpty()) {
             return null;
         }
         try {
             return DocumentsContract.createDocument(resolver, documentUri(parent),
-                                                    mimeType, fileName(path));
+                                                    mimeType, name);
         } catch (Exception e) {
-            Log.w(TAG, "Cannot create " + path + ": " + e);
+            Log.w(TAG, "Cannot create " + name + " in " + parent.documentId + ": " + e);
             return null;
         }
     }
 
-    public static synchronized boolean mkdir(String path) {
-        if (stat(path) != null) {
-            return false;
+    public static synchronized int mkdir(String path) {
+        if (resolver == null) {
+            return ERR_IO;
         }
-        statCache.clear();
-        return createDocument(path, Document.MIME_TYPE_DIR) != null;
-    }
-
-    public static synchronized boolean rmdir(String path) {
-        final long[] info = stat(path);
-        if (info == null || !isDirectory(info)) {
-            return false;
-        }
-        final String[] entries = list(path);
-        if (entries == null || entries.length > 0) {
-            return false;
-        }
-        return delete(path);
-    }
-
-    public static synchronized boolean unlink(String path) {
-        final long[] info = stat(path);
-        if (info == null || isDirectory(info)) {
-            return false;
-        }
-        return delete(path);
-    }
-
-    private static boolean delete(String path) {
-        statCache.clear();
         final Location location = resolve(path);
+        if (location == null) {
+            return ERR_NO_ENTRY;
+        }
+        if (location.relativePath.isEmpty() || statLocation(location) != null) {
+            return ERR_EXISTS;
+        }
+        final Location parent = location.parent();
+        final long[] parentInfo = statLocation(parent);
+        if (parentInfo == null) {
+            return ERR_NO_ENTRY;
+        }
+        if (!isDirectory(parentInfo)) {
+            return ERR_NOT_DIR;
+        }
+        statCache.clear();
+        return createDocument(parent, location.name(), Document.MIME_TYPE_DIR) != null
+                ? STATUS_OK
+                : ERR_ACCESS;
+    }
+
+    public static synchronized int rmdir(String path) {
+        if (resolver == null) {
+            return ERR_IO;
+        }
+        final Location location = resolve(path);
+        if (location == null) {
+            return ERR_NO_ENTRY;
+        }
+        if (location.relativePath.isEmpty()) {
+            return ERR_ACCESS;
+        }
+        final long[] info = statLocation(location);
+        if (info == null) {
+            return ERR_NO_ENTRY;
+        }
+        if (!isDirectory(info)) {
+            return ERR_NOT_DIR;
+        }
+        final String[] entries = listLocation(location);
+        if (entries == null) {
+            return ERR_IO;
+        }
+        if (entries.length > 0) {
+            return ERR_NOT_EMPTY;
+        }
+        return deleteLocation(location, path);
+    }
+
+    public static synchronized int unlink(String path) {
+        if (resolver == null) {
+            return ERR_IO;
+        }
+        final Location location = resolve(path);
+        if (location == null) {
+            return ERR_NO_ENTRY;
+        }
+        final long[] info = statLocation(location);
+        if (info == null) {
+            return ERR_NO_ENTRY;
+        }
+        if (isDirectory(info)) {
+            return ERR_IS_DIR;
+        }
+        return deleteLocation(location, path);
+    }
+
+    private static int deleteLocation(Location location, String path) {
+        statCache.clear();
         try {
-            return location != null
-                    && DocumentsContract.deleteDocument(resolver, documentUri(location));
+            return DocumentsContract.deleteDocument(resolver, documentUri(location))
+                    ? STATUS_OK
+                    : ERR_ACCESS;
         } catch (Exception e) {
             Log.w(TAG, "Cannot delete " + path + ": " + e);
-            return false;
+            return ERR_ACCESS;
         }
     }
 
-    public static synchronized boolean rename(String oldPath, String newPath) {
+    public static synchronized int rename(String oldPath, String newPath) {
+        if (resolver == null) {
+            return ERR_IO;
+        }
         final Location from = resolve(oldPath);
         final Location to = resolve(newPath);
-        if (from == null || to == null || !from.tree.equals(to.tree) || stat(oldPath) == null) {
-            return false;
+        if (from == null || to == null) {
+            return ERR_NO_ENTRY;
         }
-        statCache.clear();
-        try {
-            Uri uri = documentUri(from);
-            final String oldParent = parentPath(oldPath);
-            final String newParent = parentPath(newPath);
-            if (!normalise(oldParent).equals(normalise(newParent))) {
-                uri = DocumentsContract.moveDocument(resolver, uri,
-                                                     documentUri(resolve(oldParent)),
-                                                     documentUri(resolve(newParent)));
-                if (uri == null) {
-                    return false;
+        if (!from.tree.equals(to.tree)) {
+            return ERR_CROSS_DEVICE;
+        }
+        if (from.relativePath.isEmpty() || to.relativePath.isEmpty()) {
+            return ERR_INVALID;
+        }
+        final long[] fromInfo = statLocation(from);
+        if (fromInfo == null) {
+            return ERR_NO_ENTRY;
+        }
+        if (from.relativePath.equals(to.relativePath)) {
+            return STATUS_OK;
+        }
+
+        final Location fromParent = from.parent();
+        final Location toParent = to.parent();
+        final long[] toParentInfo = statLocation(toParent);
+        if (toParentInfo == null) {
+            return ERR_NO_ENTRY;
+        }
+        if (!isDirectory(toParentInfo)) {
+            return ERR_NOT_DIR;
+        }
+
+        // On case-insensitive external storage, deleting a case-only target
+        // would delete the source file itself
+        final boolean sameCaseInsensitive = from.relativePath.equalsIgnoreCase(to.relativePath);
+        if (!sameCaseInsensitive) {
+            final long[] toInfo = statLocation(to);
+            if (toInfo != null) {
+                if (isDirectory(fromInfo) != isDirectory(toInfo)) {
+                    return isDirectory(toInfo) ? ERR_IS_DIR : ERR_NOT_DIR;
+                }
+                if (isDirectory(toInfo)) {
+                    final String[] entries = listLocation(to);
+                    if (entries == null) {
+                        return ERR_IO;
+                    }
+                    if (entries.length > 0) {
+                        return ERR_NOT_EMPTY;
+                    }
+                }
+                // ExternalStorageProvider appends " (1)" instead of overwriting,
+                // so remove the existing destination first for POSIX semantics
+                final int deleteStatus = deleteLocation(to, newPath);
+                if (deleteStatus != STATUS_OK) {
+                    return deleteStatus;
                 }
             }
-            final String newName = fileName(newPath);
-            if (!fileName(oldPath).equals(newName)) {
-                uri = DocumentsContract.renameDocument(resolver, uri, newName);
+        }
+
+        statCache.clear();
+        Uri uri = documentUri(from);
+        Uri movedUri = null;
+        try {
+            if (!fromParent.relativePath.equalsIgnoreCase(toParent.relativePath)) {
+                movedUri = DocumentsContract.moveDocument(resolver, uri,
+                                                          documentUri(fromParent),
+                                                          documentUri(toParent));
+                if (movedUri == null) {
+                    return ERR_ACCESS;
+                }
+                uri = movedUri;
             }
-            return uri != null;
+            if (!from.name().equals(to.name())) {
+                final Uri renamed = DocumentsContract.renameDocument(resolver, uri, to.name());
+                if (renamed == null) {
+                    if (movedUri != null) {
+                        rollbackMove(movedUri, toParent, fromParent);
+                    }
+                    return ERR_ACCESS;
+                }
+            }
+            return STATUS_OK;
         } catch (Exception e) {
+            if (movedUri != null) {
+                rollbackMove(movedUri, toParent, fromParent);
+            }
             Log.w(TAG, "Cannot rename " + oldPath + " to " + newPath + ": " + e);
-            return false;
+            return ERR_ACCESS;
+        }
+    }
+
+    private static void rollbackMove(Uri uri, Location currentParent, Location originalParent) {
+        try {
+            DocumentsContract.moveDocument(resolver, uri,
+                                           documentUri(currentParent),
+                                           documentUri(originalParent));
+        } catch (Exception e) {
+            Log.w(TAG, "Cannot roll back move of " + uri + ": " + e);
         }
     }
 }

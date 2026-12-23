@@ -134,8 +134,18 @@ def copyResources = tasks.register('copyDosboxResources', Copy) {
     from "${repoRoot}/resources"
     into layout.buildDirectory.dir("generated/dosbox-assets/resources")
 }
+
+// Bundle CDrive's license notice and the GPL texts inside the APK
+def copyLicenses = tasks.register('copyLicenses', Copy) {
+    from("${repoRoot}/LICENSE")
+    from("${repoRoot}/licenses") {
+        include 'GPL-3.0.txt', 'GPL-2.0.txt'
+    }
+    into layout.buildDirectory.dir("generated/dosbox-assets/licenses")
+}
+
 tasks.named('preBuild') {
-    dependsOn copyResources
+    dependsOn copyResources, copyLicenses
 }
 
 if (!hasNativeToolchain) {

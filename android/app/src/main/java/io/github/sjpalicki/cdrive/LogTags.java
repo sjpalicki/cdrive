@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText:  2026-2026 DOSBox Staging for Android Contributors
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package io.github.sjpalicki.cdrive;

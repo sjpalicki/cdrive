@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+# SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Installs the app and its instrumented tests (src/androidTest) on the

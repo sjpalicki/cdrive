@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+# SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Smoke test of a built APK, without a device: checks that it is signed,
@@ -58,10 +58,10 @@ readonly REQUIRED_JAVA_METHODS=(
 	"Lio/github/sjpalicki/cdrive/SafBridge; open (Ljava/lang/String;I)I"
 	"Lio/github/sjpalicki/cdrive/SafBridge; stat (Ljava/lang/String;)[J"
 	"Lio/github/sjpalicki/cdrive/SafBridge; list (Ljava/lang/String;)[Ljava/lang/String;"
-	"Lio/github/sjpalicki/cdrive/SafBridge; mkdir (Ljava/lang/String;)Z"
-	"Lio/github/sjpalicki/cdrive/SafBridge; rmdir (Ljava/lang/String;)Z"
-	"Lio/github/sjpalicki/cdrive/SafBridge; unlink (Ljava/lang/String;)Z"
-	"Lio/github/sjpalicki/cdrive/SafBridge; rename (Ljava/lang/String;Ljava/lang/String;)Z"
+	"Lio/github/sjpalicki/cdrive/SafBridge; mkdir (Ljava/lang/String;)I"
+	"Lio/github/sjpalicki/cdrive/SafBridge; rmdir (Ljava/lang/String;)I"
+	"Lio/github/sjpalicki/cdrive/SafBridge; unlink (Ljava/lang/String;)I"
+	"Lio/github/sjpalicki/cdrive/SafBridge; rename (Ljava/lang/String;Ljava/lang/String;)I"
 )
 
 readonly LLVM_BIN="$(ls -d "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME}"/toolchains/llvm/prebuilt/*/bin | head -n 1)"
@@ -158,7 +158,9 @@ while IFS= read -r perm; do
 done <<< "$permissions"
 
 echo "Contents"
-for file in AndroidManifest.xml classes.dex "lib/$ABI/libmain.so" "lib/$ABI/libNuked-SC55.so"; do
+for file in AndroidManifest.xml classes.dex \
+	"lib/$ABI/libmain.so" "lib/$ABI/libNuked-SC55.so" \
+	"assets/licenses/LICENSE" "assets/licenses/GPL-3.0.txt"; do
 	if [ -f "$work_dir/$file" ]; then
 		pass "$file"
 	else

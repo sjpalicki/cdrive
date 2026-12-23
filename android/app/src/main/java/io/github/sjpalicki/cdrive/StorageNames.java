@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package io.github.sjpalicki.cdrive;
@@ -21,6 +21,7 @@ public final class StorageNames {
     static final String BINARY_MIME_TYPE = "application/octet-stream";
 
     private static final String PRIMARY_VOLUME = "primary";
+    private static final String HOME_VOLUME = "home";
     private static final char VOLUME_SEPARATOR = ':';
     private static final char PATH_SEPARATOR = '/';
 
@@ -37,15 +38,30 @@ public final class StorageNames {
     }
 
     public static String describeDocumentId(Context context, String documentId) {
+        return describeDocumentId(
+                documentId,
+                context.getString(R.string.internal_storage),
+                context.getString(R.string.documents_storage),
+                volume -> context.getString(R.string.sd_card, volume));
+    }
+
+    static String describeDocumentId(String documentId, String internalLabel,
+                                     String documentsLabel,
+                                     java.util.function.Function<String, String> sdCardFormatter) {
         final int colon = documentId.indexOf(VOLUME_SEPARATOR);
         if (colon < 0) {
             return documentId;
         }
         final String volume = documentId.substring(0, colon);
         final String relative = documentId.substring(colon + 1);
-        final String volumeName = PRIMARY_VOLUME.equals(volume)
-                ? context.getString(R.string.internal_storage)
-                : context.getString(R.string.sd_card, volume);
+        final String volumeName;
+        if (PRIMARY_VOLUME.equals(volume)) {
+            volumeName = internalLabel;
+        } else if (HOME_VOLUME.equals(volume)) {
+            volumeName = documentsLabel;
+        } else {
+            volumeName = sdCardFormatter.apply(volume);
+        }
         return relative.isEmpty() ? volumeName : volumeName + PATH_SEPARATOR + relative;
     }
 

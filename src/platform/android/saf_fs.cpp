@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Lets DOSBox use folders the user picked with Android's Storage Access
@@ -13,12 +13,14 @@
 
 #include "platform/android/saf_fs.h"
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits.h>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -45,11 +47,106 @@ namespace Android::Saf {
 
 constexpr std::string_view PathPrefix = "/saf/";
 
-static jclass bridge_class = nullptr;
+// Must match OPEN_* constants in SafBridge.java
+constexpr jint OpenRead      = 0;
+constexpr jint OpenWrite     = 1 << 0;
+constexpr jint OpenReadWrite = 1 << 1;
+constexpr jint OpenCreate    = 1 << 2;
+constexpr jint OpenExclusive = 1 << 3;
+constexpr jint OpenTruncate  = 1 << 4;
+constexpr jint OpenAppend    = 1 << 5;
+
+// Must match STATUS_OK / ERR_* constants in SafBridge.java
+constexpr jint StatusOk       = 0;
+constexpr jint ErrIo          = -1;
+constexpr jint ErrNoEntry     = -2;
+constexpr jint ErrExists      = -3;
+constexpr jint ErrIsDir       = -4;
+constexpr jint ErrNotDir      = -5;
+constexpr jint ErrNotEmpty    = -6;
+constexpr jint ErrAccess      = -7;
+constexpr jint ErrInvalid     = -8;
+constexpr jint ErrCrossDevice = -9;
+
+struct BridgeMethods {
+	jmethodID open   = nullptr;
+	jmethodID stat   = nullptr;
+	jmethodID list   = nullptr;
+	jmethodID mkdir  = nullptr;
+	jmethodID rmdir  = nullptr;
+	jmethodID unlink = nullptr;
+	jmethodID rename = nullptr;
+};
+
+static jclass bridge_class   = nullptr;
+static BridgeMethods methods = {};
+
+static jmethodID lookup_static_method(JNIEnv* env, const char* name,
+                                      const char* signature)
+{
+	auto method = env->GetStaticMethodID(bridge_class, name, signature);
+	if (!method) {
+		LOG_ERR("ANDROID: Missing SafBridge.%s %s", name, signature);
+		env->ExceptionClear();
+	}
+	return method;
+}
 
 bool IsSafPath(const char* path)
 {
 	return path && std::string_view(path).starts_with(PathPrefix);
+}
+
+// Normalizes a "/saf/<index>/..." path, collapsing duplicate slashes, "." and
+// ".." without escaping "/saf/<index>". Returns empty string if malformed.
+static std::string normalize_saf_path(const std::string_view path)
+{
+	if (!path.starts_with(PathPrefix)) {
+		return {};
+	}
+	const auto rest  = path.substr(PathPrefix.size());
+	const auto slash = rest.find('/');
+	const auto idx   = (slash == std::string_view::npos)
+	                           ? rest
+	                           : rest.substr(0, slash);
+	if (idx.empty()) {
+		return {};
+	}
+	for (const char ch : idx) {
+		if (ch < '0' || ch > '9') {
+			return {};
+		}
+	}
+
+	std::vector<std::string_view> parts = {};
+	if (slash != std::string_view::npos) {
+		std::string_view remaining = rest.substr(slash + 1);
+		while (!remaining.empty()) {
+			const auto next = remaining.find('/');
+			const auto part = (next == std::string_view::npos)
+			                          ? remaining
+			                          : remaining.substr(0, next);
+			if (part == "..") {
+				if (!parts.empty()) {
+					parts.pop_back();
+				}
+			} else if (!part.empty() && part != ".") {
+				parts.push_back(part);
+			}
+			if (next == std::string_view::npos) {
+				break;
+			}
+			remaining = remaining.substr(next + 1);
+		}
+	}
+
+	std::string out(PathPrefix);
+	out.append(idx);
+	for (const auto part : parts) {
+		out.push_back('/');
+		out.append(part);
+	}
+	return out;
 }
 
 void Init()
@@ -67,15 +164,118 @@ void Init()
 	}
 	bridge_class = static_cast<jclass>(env->NewGlobalRef(local_class));
 	env->DeleteLocalRef(local_class);
+	if (!bridge_class) {
+		env->ExceptionClear();
+		return;
+	}
+
+	methods.open   = lookup_static_method(env, "open", "(Ljava/lang/String;I)I");
+	methods.stat   = lookup_static_method(env, "stat", "(Ljava/lang/String;)[J");
+	methods.list   = lookup_static_method(env,
+	                                      "list",
+	                                      "(Ljava/lang/String;)[Ljava/lang/String;");
+	methods.mkdir  = lookup_static_method(env, "mkdir", "(Ljava/lang/String;)I");
+	methods.rmdir  = lookup_static_method(env, "rmdir", "(Ljava/lang/String;)I");
+	methods.unlink = lookup_static_method(env, "unlink", "(Ljava/lang/String;)I");
+	methods.rename = lookup_static_method(env,
+	                                      "rename",
+	                                      "(Ljava/lang/String;Ljava/lang/String;)I");
+}
+
+// Validates UTF-8 so ART CheckJNI never aborts inside NewStringUTF when a DOS
+// game passes raw high-bit CP437 bytes in a filename
+static bool is_valid_utf8(const char* str)
+{
+	const auto* bytes = reinterpret_cast<const unsigned char*>(str);
+	while (*bytes != 0) {
+		const unsigned char c = bytes[0];
+		if (c < 0x80) {
+			++bytes;
+		} else if ((c & 0xE0) == 0xC0) {
+			if (c < 0xC2 || (bytes[1] & 0xC0) != 0x80) {
+				return false;
+			}
+			bytes += 2;
+		} else if ((c & 0xF0) == 0xE0) {
+			const unsigned char c1 = bytes[1];
+			if ((c1 & 0xC0) != 0x80 || (bytes[2] & 0xC0) != 0x80) {
+				return false;
+			}
+			if ((c == 0xE0 && c1 < 0xA0) || (c == 0xED && c1 >= 0xA0)) {
+				return false;
+			}
+			bytes += 3;
+		} else if ((c & 0xF8) == 0xF0) {
+			const unsigned char c1 = bytes[1];
+			if (c > 0xF4 || (c1 & 0xC0) != 0x80 ||
+			    (bytes[2] & 0xC0) != 0x80 || (bytes[3] & 0xC0) != 0x80) {
+				return false;
+			}
+			if ((c == 0xF0 && c1 < 0x90) || (c == 0xF4 && c1 >= 0x90)) {
+				return false;
+			}
+			bytes += 4;
+		} else {
+			return false;
+		}
+	}
+	return true;
+}
+
+static std::string sanitize_utf8(const char* str)
+{
+	std::string clean = {};
+	const auto* bytes = reinterpret_cast<const unsigned char*>(str);
+	while (*bytes != 0) {
+		const unsigned char c = bytes[0];
+		if (c < 0x80) {
+			clean.push_back(static_cast<char>(c));
+			++bytes;
+		} else if ((c & 0xE0) == 0xC0 && c >= 0xC2 &&
+		           (bytes[1] & 0xC0) == 0x80) {
+			clean.append(reinterpret_cast<const char*>(bytes), 2);
+			bytes += 2;
+		} else if ((c & 0xF0) == 0xE0 && (bytes[1] & 0xC0) == 0x80 &&
+		           (bytes[2] & 0xC0) == 0x80 &&
+		           !(c == 0xE0 && bytes[1] < 0xA0) &&
+		           !(c == 0xED && bytes[1] >= 0xA0)) {
+			clean.append(reinterpret_cast<const char*>(bytes), 3);
+			bytes += 3;
+		} else if ((c & 0xF8) == 0xF0 && c <= 0xF4 &&
+		           (bytes[1] & 0xC0) == 0x80 &&
+		           (bytes[2] & 0xC0) == 0x80 &&
+		           (bytes[3] & 0xC0) == 0x80 &&
+		           !(c == 0xF0 && bytes[1] < 0x90) &&
+		           !(c == 0xF4 && bytes[1] >= 0x90)) {
+			clean.append(reinterpret_cast<const char*>(bytes), 4);
+			bytes += 4;
+		} else {
+			// Replace invalid byte with UTF-8 U+FFFD
+			clean.append("\xEF\xBF\xBD");
+			++bytes;
+		}
+	}
+	return clean;
 }
 
 // A Java string that is released when it goes out of scope
 class JavaString {
 public:
-	JavaString(JNIEnv* env, const char* str)
-	        : env(env),
-	          java_str(env->NewStringUTF(str))
-	{}
+	JavaString(JNIEnv* env, const char* str) : env(env)
+	{
+		if (!env || !str) {
+			return;
+		}
+		if (is_valid_utf8(str)) {
+			java_str = env->NewStringUTF(str);
+		} else {
+			const auto clean = sanitize_utf8(str);
+			java_str         = env->NewStringUTF(clean.c_str());
+		}
+		if (!java_str && env->ExceptionCheck()) {
+			env->ExceptionClear();
+		}
+	}
 
 	~JavaString()
 	{
@@ -87,6 +287,11 @@ public:
 	JavaString(const JavaString&)            = delete;
 	JavaString& operator=(const JavaString&) = delete;
 
+	bool IsValid() const
+	{
+		return java_str != nullptr;
+	}
+
 	jstring Get() const
 	{
 		return java_str;
@@ -97,15 +302,14 @@ private:
 	jstring java_str = nullptr;
 };
 
-// Calls a static method of SafBridge with the path as the first argument
+// Calls a cached static method of SafBridge
 class BridgeCall {
 public:
-	BridgeCall(const char* _name, const char* signature) : name(_name)
+	BridgeCall(const char* _name, jmethodID _method)
+	        : method(_method),
+	          name(_name)
 	{
 		env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-		if (env && bridge_class) {
-			method = env->GetStaticMethodID(bridge_class, name, signature);
-		}
 	}
 
 	// Storage calls block the emulation, so slow ones are worth knowing about
@@ -123,7 +327,8 @@ public:
 
 	bool IsValid() const
 	{
-		return method != nullptr;
+		return env != nullptr && bridge_class != nullptr &&
+		       method != nullptr;
 	}
 
 	JavaString ToJava(const char* str) const
@@ -137,16 +342,7 @@ public:
 		const auto result = env->CallStaticIntMethod(bridge_class,
 		                                             method,
 		                                             args...);
-		return CheckException() ? -1 : result;
-	}
-
-	template <typename... Args>
-	bool CallBool(Args... args)
-	{
-		const auto result = env->CallStaticBooleanMethod(bridge_class,
-		                                                 method,
-		                                                 args...);
-		return !CheckException() && result;
+		return CheckException() ? ErrIo : result;
 	}
 
 	template <typename... Args>
@@ -176,17 +372,73 @@ private:
 	}
 };
 
+static int saf_error_to_errno(const jint err)
+{
+	switch (err) {
+	case ErrNoEntry: return ENOENT;
+	case ErrExists: return EEXIST;
+	case ErrIsDir: return EISDIR;
+	case ErrNotDir: return ENOTDIR;
+	case ErrNotEmpty: return ENOTEMPTY;
+	case ErrAccess: return EACCES;
+	case ErrInvalid: return EINVAL;
+	case ErrCrossDevice: return EXDEV;
+	case ErrIo:
+	default: return EIO;
+	}
+}
+
+static jint posix_to_saf_open_flags(const int flags)
+{
+	jint saf_flags    = OpenRead;
+	const auto access = flags & O_ACCMODE;
+	if (access == O_WRONLY) {
+		saf_flags |= OpenWrite;
+	} else if (access == O_RDWR) {
+		saf_flags |= OpenReadWrite;
+	}
+	if (flags & O_CREAT) {
+		saf_flags |= OpenCreate;
+	}
+	if (flags & O_EXCL) {
+		saf_flags |= OpenExclusive;
+	}
+	if (flags & O_TRUNC) {
+		saf_flags |= OpenTruncate;
+	}
+	if (flags & O_APPEND) {
+		saf_flags |= OpenAppend;
+	}
+	return saf_flags;
+}
+
 int Open(const char* path, const int flags)
 {
-	BridgeCall call("open", "(Ljava/lang/String;I)I");
+	BridgeCall call("open", methods.open);
 	if (!call.IsValid()) {
 		errno = EIO;
 		return -1;
 	}
 	const auto jpath = call.ToJava(path);
-	const auto fd    = call.CallInt(jpath.Get(), static_cast<jint>(flags));
+	if (!jpath.IsValid()) {
+		errno = ENOMEM;
+		return -1;
+	}
+	const auto saf_flags = posix_to_saf_open_flags(flags);
+	const auto fd        = call.CallInt(jpath.Get(), saf_flags);
 	if (fd < 0) {
-		errno = (flags & O_CREAT) ? EACCES : ENOENT;
+		errno = saf_error_to_errno(fd);
+		return -1;
+	}
+
+	// ContentResolver has no "rwa" mode, so O_RDWR | O_APPEND is opened "rw"
+	// and needs O_APPEND applied on the detached descriptor
+	if ((flags & O_ACCMODE) == O_RDWR && (flags & O_APPEND)) {
+		const auto current_flags = fcntl(fd, F_GETFL);
+		if (current_flags >= 0) {
+			fcntl(fd, F_SETFL, current_flags | O_APPEND);
+		}
+		lseek(fd, 0, SEEK_END);
 	}
 	return fd;
 }
@@ -210,12 +462,16 @@ constexpr jlong MsPerSecond        = 1000;
 
 int Stat(const char* path, struct stat* status)
 {
-	BridgeCall call("stat", "(Ljava/lang/String;)[J");
+	BridgeCall call("stat", methods.stat);
 	if (!call.IsValid()) {
 		errno = EIO;
 		return -1;
 	}
 	const auto jpath = call.ToJava(path);
+	if (!jpath.IsValid()) {
+		errno = ENOMEM;
+		return -1;
+	}
 	auto result = static_cast<jlongArray>(call.CallObject(jpath.Get()));
 	if (!result) {
 		errno = ENOENT;
@@ -242,56 +498,134 @@ int Stat(const char* path, struct stat* status)
 	return 0;
 }
 
-static bool call_path_bool(const char* name, const char* path)
+static int call_path_status(const char* name, jmethodID method, const char* path)
 {
-	BridgeCall call(name, "(Ljava/lang/String;)Z");
+	BridgeCall call(name, method);
 	if (!call.IsValid()) {
-		return false;
+		errno = EIO;
+		return -1;
 	}
 	const auto jpath = call.ToJava(path);
-	return call.CallBool(jpath.Get());
+	if (!jpath.IsValid()) {
+		errno = ENOMEM;
+		return -1;
+	}
+	const auto status = call.CallInt(jpath.Get());
+	if (status == StatusOk) {
+		return 0;
+	}
+	errno = saf_error_to_errno(status);
+	return -1;
+}
+
+// SAF has no extended attributes, so DOS file attributes set on files in
+// picked folders (e.g. with ATTRIB) are kept for the session only
+static std::mutex xattr_mutex;
+static std::unordered_map<std::string, std::string> saf_xattrs;
+
+static std::string xattr_path_key(const char* path)
+{
+	auto normalized = normalize_saf_path(path);
+	return normalized.empty() ? std::string(path) : normalized;
+}
+
+static std::string xattr_key(const char* path, const char* name)
+{
+	return xattr_path_key(path) + '\0' + name;
+}
+
+static void erase_xattrs_for_path(const char* path)
+{
+	const auto target     = xattr_path_key(path);
+	const auto exact_pref = target + '\0';
+	const auto child_pref = target + '/';
+
+	const std::lock_guard lock(xattr_mutex);
+	std::erase_if(saf_xattrs, [&](const auto& kv) {
+		return kv.first.starts_with(exact_pref) ||
+		       kv.first.starts_with(child_pref);
+	});
+}
+
+static void rename_xattrs_for_path(const char* old_path, const char* new_path)
+{
+	const auto old_norm   = xattr_path_key(old_path);
+	const auto new_norm   = xattr_path_key(new_path);
+	if (old_norm == new_norm) {
+		return;
+	}
+	const auto old_exact = old_norm + '\0';
+	const auto old_child = old_norm + '/';
+	const auto new_exact = new_norm + '\0';
+	const auto new_child = new_norm + '/';
+
+	const std::lock_guard lock(xattr_mutex);
+	std::vector<std::pair<std::string, std::string>> moved = {};
+
+	// Overwrite any stale attributes that belonged to the replaced target
+	std::erase_if(saf_xattrs, [&](const auto& kv) {
+		return kv.first.starts_with(new_exact) ||
+		       kv.first.starts_with(new_child);
+	});
+
+	for (auto it = saf_xattrs.begin(); it != saf_xattrs.end();) {
+		if (it->first.starts_with(old_exact) ||
+		    it->first.starts_with(old_child)) {
+			auto updated_key = new_norm + it->first.substr(old_norm.size());
+			moved.emplace_back(std::move(updated_key),
+			                   std::move(it->second));
+			it = saf_xattrs.erase(it);
+		} else {
+			++it;
+		}
+	}
+	for (auto& [key, val] : moved) {
+		saf_xattrs[std::move(key)] = std::move(val);
+	}
 }
 
 int MakeDir(const char* path)
 {
-	if (call_path_bool("mkdir", path)) {
-		return 0;
-	}
-	errno = EACCES;
-	return -1;
+	return call_path_status("mkdir", methods.mkdir, path);
 }
 
 int RemoveDir(const char* path)
 {
-	if (call_path_bool("rmdir", path)) {
-		return 0;
+	const auto result = call_path_status("rmdir", methods.rmdir, path);
+	if (result == 0) {
+		erase_xattrs_for_path(path);
 	}
-	errno = ENOTEMPTY;
-	return -1;
+	return result;
 }
 
 int Unlink(const char* path)
 {
-	if (call_path_bool("unlink", path)) {
-		return 0;
+	const auto result = call_path_status("unlink", methods.unlink, path);
+	if (result == 0) {
+		erase_xattrs_for_path(path);
 	}
-	errno = ENOENT;
-	return -1;
+	return result;
 }
 
 int Rename(const char* old_path, const char* new_path)
 {
-	BridgeCall call("rename", "(Ljava/lang/String;Ljava/lang/String;)Z");
+	BridgeCall call("rename", methods.rename);
 	if (!call.IsValid()) {
 		errno = EIO;
 		return -1;
 	}
 	const auto jold = call.ToJava(old_path);
 	const auto jnew = call.ToJava(new_path);
-	if (call.CallBool(jold.Get(), jnew.Get())) {
+	if (!jold.IsValid() || !jnew.IsValid()) {
+		errno = ENOMEM;
+		return -1;
+	}
+	const auto status = call.CallInt(jold.Get(), jnew.Get());
+	if (status == StatusOk) {
+		rename_xattrs_for_path(old_path, new_path);
 		return 0;
 	}
-	errno = EACCES;
+	errno = saf_error_to_errno(status);
 	return -1;
 }
 
@@ -315,12 +649,16 @@ static SafDir* find_open_dir(DIR* dir)
 
 DIR* OpenDir(const char* path)
 {
-	BridgeCall call("list", "(Ljava/lang/String;)[Ljava/lang/String;");
+	BridgeCall call("list", methods.list);
 	if (!call.IsValid()) {
 		errno = EIO;
 		return nullptr;
 	}
 	const auto jpath = call.ToJava(path);
+	if (!jpath.IsValid()) {
+		errno = ENOMEM;
+		return nullptr;
+	}
 	auto entries = static_cast<jobjectArray>(call.CallObject(jpath.Get()));
 	if (!entries) {
 		errno = ENOENT;
@@ -338,13 +676,22 @@ DIR* OpenDir(const char* path)
 	for (jsize i = 0; i < num_entries; ++i) {
 		auto jentry = static_cast<jstring>(
 		        call.env->GetObjectArrayElement(entries, i));
-		const auto chars = call.env->GetStringUTFChars(jentry, nullptr);
-		const std::string_view entry = chars;
-		if (entry.size() > TypePrefixLength) {
-			saf_dir->is_dirs.push_back(entry.starts_with(DirectoryPrefix));
-			saf_dir->names.emplace_back(entry.substr(TypePrefixLength));
+		if (!jentry) {
+			continue;
 		}
-		call.env->ReleaseStringUTFChars(jentry, chars);
+		const auto chars = call.env->GetStringUTFChars(jentry, nullptr);
+		if (chars) {
+			const std::string_view entry = chars;
+			if (entry.size() > TypePrefixLength) {
+				saf_dir->is_dirs.push_back(
+				        entry.starts_with(DirectoryPrefix));
+				saf_dir->names.emplace_back(
+				        entry.substr(TypePrefixLength));
+			}
+			call.env->ReleaseStringUTFChars(jentry, chars);
+		} else if (call.env->ExceptionCheck()) {
+			call.env->ExceptionClear();
+		}
 		call.env->DeleteLocalRef(jentry);
 	}
 	call.env->DeleteLocalRef(entries);
@@ -410,16 +757,6 @@ FILE* OpenFile(const char* path, const char* mode)
 // function, `__wrap_<name>` replaces it for all code linked into libmain.so
 
 using namespace Android;
-
-// SAF has no extended attributes, so DOS file attributes set on files in
-// picked folders (e.g. with ATTRIB) are kept for the session only
-static std::mutex xattr_mutex;
-static std::unordered_map<std::string, std::string> saf_xattrs;
-
-static std::string xattr_key(const char* path, const char* name)
-{
-	return std::string(path) + '\0' + name;
-}
 
 extern "C" {
 
@@ -499,7 +836,14 @@ int __wrap_access(const char* path, int mode)
 {
 	if (Saf::IsSafPath(path)) {
 		struct stat status = {};
-		return Saf::Stat(path, &status);
+		if (Saf::Stat(path, &status) != 0) {
+			return -1;
+		}
+		if ((mode & X_OK) && !S_ISDIR(status.st_mode)) {
+			errno = EACCES;
+			return -1;
+		}
+		return 0;
 	}
 	return __real_access(path, mode);
 }
@@ -587,9 +931,9 @@ FILE* __wrap_fopen64(const char* path, const char* mode)
 ssize_t __wrap_getxattr(const char* path, const char* name, void* value, size_t size)
 {
 	if (Saf::IsSafPath(path)) {
-		const std::lock_guard lock(xattr_mutex);
-		const auto it = saf_xattrs.find(xattr_key(path, name));
-		if (it == saf_xattrs.end()) {
+		const std::lock_guard lock(Saf::xattr_mutex);
+		const auto it = Saf::saf_xattrs.find(Saf::xattr_key(path, name));
+		if (it == Saf::saf_xattrs.end()) {
 			errno = ENODATA;
 			return -1;
 		}
@@ -610,8 +954,8 @@ int __wrap_setxattr(const char* path, const char* name, const void* value,
                     size_t size, int flags)
 {
 	if (Saf::IsSafPath(path)) {
-		const std::lock_guard lock(xattr_mutex);
-		saf_xattrs[xattr_key(path, name)] =
+		const std::lock_guard lock(Saf::xattr_mutex);
+		Saf::saf_xattrs[Saf::xattr_key(path, name)] =
 		        std::string(static_cast<const char*>(value), size);
 		return 0;
 	}
@@ -630,18 +974,29 @@ int __wrap_fsetxattr(int fd, const char* name, const void* value, size_t size,
 	return result;
 }
 
-// Virtual paths are already absolute
+// Virtual paths are already absolute, but still need normalization and an
+// existence check to match POSIX realpath(3)
 char* __wrap_realpath(const char* path, char* resolved_path)
 {
 	if (Saf::IsSafPath(path)) {
+		const auto normalized = Saf::normalize_saf_path(path);
+		if (normalized.empty()) {
+			errno = ENOENT;
+			return nullptr;
+		}
+		struct stat status = {};
+		if (Saf::Stat(normalized.c_str(), &status) != 0) {
+			return nullptr;
+		}
+		if (normalized.size() >= static_cast<size_t>(PATH_MAX)) {
+			errno = ENAMETOOLONG;
+			return nullptr;
+		}
 		if (resolved_path) {
-			const auto length = std::min(std::strlen(path),
-			                             static_cast<size_t>(PATH_MAX - 1));
-			std::memcpy(resolved_path, path, length);
-			resolved_path[length] = '\0';
+			std::memcpy(resolved_path, normalized.c_str(), normalized.size() + 1);
 			return resolved_path;
 		}
-		return strdup(path);
+		return strdup(normalized.c_str());
 	}
 	return __real_realpath(path, resolved_path);
 }

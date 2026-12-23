@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText:  2026-2026 The DOSBox Staging Team
+// SPDX-FileCopyrightText:  2026-2026 CDrive Contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package io.github.sjpalicki.cdrive;
@@ -17,7 +17,6 @@ import android.widget.TextView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.documentfile.provider.DocumentFile;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButtonToggleGroup;
@@ -27,9 +26,12 @@ import com.google.android.material.slider.Slider;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Reader;
+import java.io.StringWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 
@@ -40,6 +42,7 @@ public class ControllerActivity extends AppCompatActivity {
 
     private static final String TAG = LogTags.DOSBOX;
 
+    private BackgroundRunner background;
     private ControllerBindings bindings;
     private LinearLayout list;
     private MaterialSwitch joystickSwitch;
@@ -54,7 +57,7 @@ public class ControllerActivity extends AppCompatActivity {
     private static final float DISABLED_ROW_ALPHA = 0.5f;
 
     // Saved and loaded bindings files; the file pickers open in the
-    // Config folder of the DOSBox folder
+    // Config folder of the CDrive folder
     private final ActivityResultLauncher<String> saveToFile = registerForActivityResult(
             new ActivityResultContracts.CreateDocument("text/plain") {
                 @Override
@@ -75,6 +78,8 @@ public class ControllerActivity extends AppCompatActivity {
         DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_controller);
+
+        background = new BackgroundRunner(findViewById(R.id.progress));
 
         final MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
@@ -145,6 +150,14 @@ public class ControllerActivity extends AppCompatActivity {
         saveSpeed();
     }
 
+    @Override
+    protected void onDestroy() {
+        if (background != null) {
+            background.shutdown();
+        }
+        super.onDestroy();
+    }
+
     private void saveSpeed() {
         final int speed = Math.round(speedSlider.getValue());
         if (speed != bindings.mouseSpeed()) {
@@ -154,9 +167,9 @@ public class ControllerActivity extends AppCompatActivity {
     }
 
     private Intent withConfigFolder(Intent intent) {
-        final DocumentFile configDir = DosboxFolder.getConfigDir(this);
-        if (configDir != null) {
-            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, configDir.getUri());
+        final Uri configUri = DosboxFolder.getConfigUri(this);
+        if (configUri != null) {
+            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, configUri);
         }
         return intent;
     }
@@ -166,35 +179,59 @@ public class ControllerActivity extends AppCompatActivity {
             return;
         }
         saveSpeed();
-        try (Writer writer = new OutputStreamWriter(
-                getContentResolver().openOutputStream(uri, "wt"), StandardCharsets.UTF_8)) {
-            bindings.write(writer);
-            showMessage(R.string.controller_saved);
-        } catch (IOException | RuntimeException e) {
-            Log.e(TAG, "Cannot save the bindings to " + uri, e);
+        final StringWriter snapshot = new StringWriter();
+        try {
+            bindings.write(snapshot);
+        } catch (IOException e) {
+            Log.e(TAG, "Cannot serialise bindings", e);
             showMessage(R.string.controller_save_failed);
+            return;
         }
+        final String text = snapshot.toString();
+        background.run(() -> {
+            try (OutputStream stream = getContentResolver().openOutputStream(uri, "wt")) {
+                if (stream == null) {
+                    return false;
+                }
+                try (Writer writer = new OutputStreamWriter(stream, StandardCharsets.UTF_8)) {
+                    writer.write(text);
+                }
+                return true;
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Cannot save the bindings to " + uri, e);
+                return false;
+            }
+        }, success -> showMessage(Boolean.TRUE.equals(success)
+                ? R.string.controller_saved
+                : R.string.controller_save_failed));
     }
 
     private void onLoadFileChosen(Uri uri) {
         if (uri == null) {
             return;
         }
-        ControllerBindings loaded = null;
-        try (Reader reader = new InputStreamReader(
-                getContentResolver().openInputStream(uri), StandardCharsets.UTF_8)) {
-            loaded = ControllerBindings.read(reader);
-        } catch (IOException | RuntimeException e) {
-            Log.e(TAG, "Cannot load the bindings from " + uri, e);
-        }
-        if (loaded == null) {
-            showMessage(R.string.controller_load_failed);
-            return;
-        }
-        bindings = loaded;
-        bindings.save(this);
-        refresh();
-        showMessage(R.string.controller_loaded);
+        background.run(() -> {
+            try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                if (stream == null) {
+                    return null;
+                }
+                try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                    return ControllerBindings.read(reader);
+                }
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Cannot load the bindings from " + uri, e);
+                return null;
+            }
+        }, loaded -> {
+            if (loaded == null) {
+                showMessage(R.string.controller_load_failed);
+                return;
+            }
+            bindings = loaded;
+            bindings.save(this);
+            refresh();
+            showMessage(R.string.controller_loaded);
+        });
     }
 
     private void showMessage(int messageId) {
