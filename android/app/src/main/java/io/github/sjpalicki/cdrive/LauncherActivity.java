@@ -3,6 +3,7 @@
 
 package io.github.sjpalicki.cdrive;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -13,7 +14,10 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,7 +29,9 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
@@ -35,15 +41,25 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 // The application library: lists the DOS applications, lets the user add and
@@ -55,6 +71,10 @@ public class LauncherActivity extends AppCompatActivity {
 
     private static final String PREFS = "launcher";
     private static final String PREF_RESOURCES_VERSION = "resources_version";
+
+    // Saved instance state keys so an open editor survives process death during SAF pickers
+    private static final String STATE_EDITING_JSON = "editing_json";
+    private static final String STATE_EDITING_IS_NEW = "editing_is_new";
 
     // The bundled resources, and where DOSBox looks for them
     // ($XDG_DATA_HOME/dosbox-staging, see src/platform/android/android.cpp)
@@ -84,6 +104,8 @@ public class LauncherActivity extends AppCompatActivity {
     // Sent by DosboxActivity to close the app after DOSBox has shut down
     static final String EXTRA_QUIT = "quit";
 
+    private enum LaunchStatus { OK, CONFIG_MISSING, PROFILE_MISSING }
+
     private BackgroundRunner background;
     private IconLoader iconLoader;
     private final Map<String, String> displayNameCache = new HashMap<>();
@@ -95,9 +117,11 @@ public class LauncherActivity extends AppCompatActivity {
     private RecyclerView listView;
     private ExtendedFloatingActionButton addButton;
 
-    // The entry being added or edited, its panel, and a monotonic session token
+    // The entry being added or edited, its panel, dialog, and a monotonic session token
     private GameEntry editing;
+    private boolean editingIsNew = false;
     private View editorView;
+    private AlertDialog editorDialog;
     private int editorSessionId = 0;
     private boolean isLaunching = false;
 
@@ -105,10 +129,12 @@ public class LauncherActivity extends AppCompatActivity {
     private ActivityResultLauncher<Uri> pickAppFolder;
     private ActivityResultLauncher<String[]> pickIcon;
     private ActivityResultLauncher<String[]> pickConfigs;
+    private ActivityResultLauncher<String[]> pickControllerProfile;
     private ActivityResultLauncher<Intent> openSettings;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeSettings.apply(this);
         DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(savedInstanceState);
         if (getIntent().getBooleanExtra(EXTRA_QUIT, false)) {
@@ -139,13 +165,50 @@ public class LauncherActivity extends AppCompatActivity {
         listView.setLayoutManager(new LinearLayoutManager(this));
         listView.setAdapter(adapter);
 
-        addButton.setOnClickListener(v -> showEditor(null));
+        addButton.setOnClickListener(v -> showEditor(null, true));
         findViewById(R.id.choose_root_button).setOnClickListener(v -> pickRootFolder.launch(null));
 
         registerPickers();
         updateViews();
 
+        if (savedInstanceState != null) {
+            restoreEditorState(savedInstanceState);
+        }
+
         background.run(this::extractResourcesIfNeeded);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (editing != null && editorDialog != null && editorDialog.isShowing()) {
+            if (editorView != null) {
+                final TextInputEditText nameInput = editorView.findViewById(R.id.name_input);
+                if (nameInput != null) {
+                    editing.name = String.valueOf(nameInput.getText()).trim();
+                }
+            }
+            try {
+                outState.putString(STATE_EDITING_JSON, editing.toJson().toString());
+                outState.putBoolean(STATE_EDITING_IS_NEW, editingIsNew);
+            } catch (JSONException e) {
+                Log.w(TAG, "Cannot save editor state", e);
+            }
+        }
+    }
+
+    private void restoreEditorState(Bundle savedInstanceState) {
+        final String jsonText = savedInstanceState.getString(STATE_EDITING_JSON);
+        if (jsonText == null) {
+            return;
+        }
+        try {
+            final GameEntry restored = GameEntry.fromJson(new JSONObject(jsonText));
+            final boolean isNew = savedInstanceState.getBoolean(STATE_EDITING_IS_NEW, true);
+            showEditor(restored, isNew);
+        } catch (JSONException e) {
+            Log.w(TAG, "Cannot restore editor state", e);
+        }
     }
 
     @Override
@@ -172,6 +235,9 @@ public class LauncherActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (editorDialog != null && editorDialog.isShowing()) {
+            editorDialog.dismiss();
+        }
         if (background != null) {
             background.shutdown();
         }
@@ -181,15 +247,75 @@ public class LauncherActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
+    // Handheld controller shortcuts on the main library screen:
+    // Y = New application, Start = Settings, X = Edit focused application
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (event.getRepeatCount() == 0 && (editorDialog == null || !editorDialog.isShowing())) {
+            final boolean hasRoot = DosboxFolder.get(this) != null;
+            if (keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+                openSettings.launch(new Intent(this, SettingsActivity.class));
+                return true;
+            }
+            if (hasRoot && keyCode == KeyEvent.KEYCODE_BUTTON_Y) {
+                showEditor(null, true);
+                return true;
+            }
+            if (hasRoot && keyCode == KeyEvent.KEYCODE_BUTTON_X) {
+                final GameEntry focused = focusedGame();
+                if (focused != null) {
+                    showEditor(focused, false);
+                    return true;
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    private GameEntry focusedGame() {
+        final View focused = listView.getFocusedChild();
+        if (focused == null) {
+            return null;
+        }
+        final int pos = listView.getChildAdapterPosition(focused);
+        if (pos == RecyclerView.NO_POSITION || pos >= adapter.getCurrentList().size()) {
+            return null;
+        }
+        return adapter.getCurrentList().get(pos);
+    }
+
     private void registerPickers() {
         pickRootFolder = registerForActivityResult(
                 new ActivityResultContracts.OpenDocumentTree(), this::onRootFolderPicked);
         pickAppFolder = registerForActivityResult(
                 new ActivityResultContracts.OpenDocumentTree(), this::onAppFolderPicked);
         pickIcon = registerForActivityResult(
-                new ActivityResultContracts.OpenDocument(), this::onIconPicked);
+                new ActivityResultContracts.OpenDocument() {
+                    @Override
+                    public Intent createIntent(Context context, String[] input) {
+                        return withInitialUri(super.createIntent(context, input),
+                                              editingFolderOrDefault(DosboxFolder.getApplicationsUri(context)));
+                    }
+                }, this::onIconPicked);
         pickConfigs = registerForActivityResult(
-                new ActivityResultContracts.OpenMultipleDocuments(), this::onConfigsPicked);
+                new ActivityResultContracts.OpenMultipleDocuments() {
+                    @Override
+                    public Intent createIntent(Context context, String[] input) {
+                        return withInitialUri(super.createIntent(context, input),
+                                              editingFolderOrDefault(DosboxFolder.getConfigUri(context)));
+                    }
+                }, this::onConfigsPicked);
+        pickControllerProfile = registerForActivityResult(
+                new ActivityResultContracts.OpenDocument() {
+                    @Override
+                    public Intent createIntent(Context context, String[] input) {
+                        final Uri configUri = DosboxFolder.getConfigUri(context);
+                        final Uri initial = (configUri != null)
+                                ? configUri
+                                : editingFolderOrDefault(null);
+                        return withInitialUri(super.createIntent(context, input), initial);
+                    }
+                }, this::onControllerProfilePicked);
         openSettings = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(), result -> {
                     final Intent data = result.getData();
@@ -199,14 +325,38 @@ public class LauncherActivity extends AppCompatActivity {
                 });
     }
 
+    private Uri editingFolderOrDefault(Uri fallback) {
+        if (editing != null && editing.folderUri != null && !editing.folderUri.isEmpty()) {
+            final Uri tree = Uri.parse(editing.folderUri);
+            try {
+                return DocumentsContract.buildDocumentUriUsingTree(
+                        tree, DocumentsContract.getTreeDocumentId(tree));
+            } catch (IllegalArgumentException ignored) {
+                return tree;
+            }
+        }
+        return fallback;
+    }
+
+    private static Intent withInitialUri(Intent intent, Uri initialUri) {
+        if (initialUri != null) {
+            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
+        }
+        return intent;
+    }
+
     private void updateViews() {
         final boolean hasRoot = DosboxFolder.get(this) != null;
-        final boolean isEmpty = library.getGames().isEmpty();
+        final List<GameEntry> snapshot = new ArrayList<>();
+        for (GameEntry game : library.getGames()) {
+            snapshot.add(game.copy());
+        }
+        final boolean isEmpty = snapshot.isEmpty();
         setupView.setVisibility(hasRoot ? View.GONE : View.VISIBLE);
         emptyView.setVisibility(hasRoot && isEmpty ? View.VISIBLE : View.GONE);
         listView.setVisibility(hasRoot && !isEmpty ? View.VISIBLE : View.GONE);
         addButton.setVisibility(hasRoot ? View.VISIBLE : View.GONE);
-        adapter.notifyDataSetChanged();
+        adapter.submitList(snapshot);
     }
 
     private void showMessage(int messageId) {
@@ -273,18 +423,58 @@ public class LauncherActivity extends AppCompatActivity {
             extractResourcesIfNeeded();
             DosboxFolder.ensureConfigSubfolders(this);
             ConfigSync.sync(this);
-            return (game == null) || copyConfigs(game, arguments);
-        }, success -> {
-            if (!Boolean.TRUE.equals(success)) {
+            if (!prepareControllerProfile(game)) {
+                return LaunchStatus.PROFILE_MISSING;
+            }
+            if (game != null && !copyConfigs(game, arguments)) {
+                return LaunchStatus.CONFIG_MISSING;
+            }
+            return LaunchStatus.OK;
+        }, status -> {
+            if (status != LaunchStatus.OK) {
                 isLaunching = false;
-                showMessage(R.string.config_missing);
+                showMessage(status == LaunchStatus.PROFILE_MISSING
+                        ? R.string.controller_profile_missing
+                        : R.string.config_missing);
                 return;
             }
             final Intent intent = new Intent(this, DosboxActivity.class);
             intent.putExtra(DosboxActivity.EXTRA_ARGUMENTS, arguments.toArray());
             intent.putExtra(DosboxActivity.EXTRA_SAF_ROOTS, roots.toArray(new String[0]));
+            if (game != null) {
+                intent.putExtra(DosboxActivity.EXTRA_GAME_NAME, game.name);
+                if (game.controllerProfileUri != null && !game.controllerProfileUri.isEmpty()) {
+                    intent.putExtra(DosboxActivity.EXTRA_CONTROLLER_PROFILE_URI,
+                                    game.controllerProfileUri);
+                }
+            }
             startActivity(intent);
         });
+    }
+
+    private boolean prepareControllerProfile(GameEntry game) {
+        ControllerBindings.clearActive(this);
+        if (game == null || game.controllerProfileUri == null
+                || game.controllerProfileUri.isEmpty()) {
+            return true;
+        }
+        final Uri uri = Uri.parse(game.controllerProfileUri);
+        try (InputStream stream = getContentResolver().openInputStream(uri)) {
+            if (stream == null) {
+                return false;
+            }
+            try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                final ControllerBindings profile = ControllerBindings.read(reader);
+                if (profile == null) {
+                    return false;
+                }
+                profile.saveActive(this);
+                return true;
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.e(TAG, "Cannot read controller profile " + uri, e);
+            return false;
+        }
     }
 
     // DOSBox reads config files by path, so copies of the application's
@@ -341,7 +531,29 @@ public class LauncherActivity extends AppCompatActivity {
 
     // The list
 
-    private class GameAdapter extends RecyclerView.Adapter<GameAdapter.Holder> {
+    private static final DiffUtil.ItemCallback<GameEntry> GAME_DIFF =
+            new DiffUtil.ItemCallback<GameEntry>() {
+                @Override
+                public boolean areItemsTheSame(GameEntry oldItem, GameEntry newItem) {
+                    return Objects.equals(oldItem.id, newItem.id);
+                }
+
+                @Override
+                public boolean areContentsTheSame(GameEntry oldItem, GameEntry newItem) {
+                    return Objects.equals(oldItem.name, newItem.name)
+                            && Objects.equals(oldItem.folderUri, newItem.folderUri)
+                            && Objects.equals(oldItem.iconUri, newItem.iconUri)
+                            && Objects.equals(oldItem.controllerProfileUri,
+                                              newItem.controllerProfileUri)
+                            && Objects.equals(oldItem.configUris, newItem.configUris);
+                }
+            };
+
+    private class GameAdapter extends ListAdapter<GameEntry, GameAdapter.Holder> {
+        GameAdapter() {
+            super(GAME_DIFF);
+        }
+
         class Holder extends RecyclerView.ViewHolder {
             final ImageView icon;
             final TextView name;
@@ -367,18 +579,13 @@ public class LauncherActivity extends AppCompatActivity {
 
         @Override
         public void onBindViewHolder(Holder holder, int position) {
-            final GameEntry game = library.getGames().get(position);
+            final GameEntry game = getItem(position);
             setIcon(holder.icon, game.iconUri);
             holder.name.setText(game.name);
             holder.path.setText(describeFolder(game.folderUri));
-            holder.edit.setOnClickListener(v -> showEditor(game));
+            holder.edit.setOnClickListener(v -> showEditor(game, false));
             holder.play.setOnClickListener(v -> run(game));
             holder.itemView.setOnClickListener(v -> run(game));
-        }
-
-        @Override
-        public int getItemCount() {
-            return library.getGames().size();
         }
     }
 
@@ -395,14 +602,27 @@ public class LauncherActivity extends AppCompatActivity {
 
     // The add and edit panel
 
-    private void showEditor(GameEntry game) {
-        final boolean isNew = (game == null);
-        editing = isNew ? new GameEntry() : game.copy();
+    private void showEditor(GameEntry game, boolean isNew) {
+        editing = (game == null) ? new GameEntry() : game.copy();
+        editingIsNew = isNew;
         final int sessionId = ++editorSessionId;
 
         editorView = LayoutInflater.from(this).inflate(R.layout.dialog_edit_game, null);
+        final TextInputLayout nameLayout = editorView.findViewById(R.id.name_layout);
         final TextInputEditText nameInput = editorView.findViewById(R.id.name_input);
         nameInput.setText(editing.name);
+        nameInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                nameLayout.setError(null);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {}
+        });
 
         editorView.findViewById(R.id.path_button).setOnClickListener(v -> {
             editing.name = String.valueOf(nameInput.getText()).trim();
@@ -410,8 +630,18 @@ public class LauncherActivity extends AppCompatActivity {
         });
         editorView.findViewById(R.id.icon_button).setOnClickListener(
                 v -> pickIcon.launch(ICON_MIME_TYPES));
+        editorView.findViewById(R.id.icon_clear_button).setOnClickListener(v -> {
+            editing.iconUri = "";
+            refreshEditor();
+        });
         editorView.findViewById(R.id.config_button).setOnClickListener(
                 v -> pickConfigs.launch(ANY_MIME_TYPE));
+        editorView.findViewById(R.id.controller_profile_button).setOnClickListener(
+                v -> pickControllerProfile.launch(ANY_MIME_TYPE));
+        editorView.findViewById(R.id.controller_profile_clear_button).setOnClickListener(v -> {
+            editing.controllerProfileUri = "";
+            refreshEditor();
+        });
         refreshEditor();
 
         final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
@@ -420,64 +650,118 @@ public class LauncherActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.save, null)
                 .setNegativeButton(android.R.string.cancel, null);
         if (!isNew) {
-            builder.setNeutralButton(R.string.delete, (d, w) -> {
-                library.remove(editing);
-                updateViews();
-                background.run(() -> DosboxFolder.releaseUnusedPermissions(this));
-            });
+            builder.setNeutralButton(R.string.delete, null);
         }
         final AlertDialog dialog = builder.create();
+        editorDialog = dialog;
         dialog.setOnDismissListener(d -> {
             if (editorSessionId == sessionId) {
                 editorView = null;
                 editing = null;
+                editorDialog = null;
             }
         });
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    editing.name = String.valueOf(nameInput.getText()).trim();
-                    if (editing.name.isEmpty() || editing.folderUri.isEmpty()) {
-                        nameInput.setError(editing.name.isEmpty()
-                                ? getString(R.string.missing_name) : null);
-                        if (editing.folderUri.isEmpty()) {
-                            ((TextView) editorView.findViewById(R.id.path_text))
-                                    .setError(getString(R.string.missing_folder));
-                        }
-                        return;
-                    }
-                    library.put(editing);
+        dialog.setOnShowListener(d -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                editing.name = String.valueOf(nameInput.getText()).trim();
+                final TextView pathText = editorView.findViewById(R.id.path_text);
+                if (editing.name.isEmpty() || editing.folderUri.isEmpty()) {
+                    nameLayout.setError(editing.name.isEmpty()
+                            ? getString(R.string.missing_name) : null);
+                    pathText.setError(editing.folderUri.isEmpty()
+                            ? getString(R.string.missing_folder) : null);
+                    return;
+                }
+                library.put(editing);
+                updateViews();
+                background.run(() -> DosboxFolder.releaseUnusedPermissions(this));
+                dialog.dismiss();
+            });
+            if (!isNew) {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(
+                        v -> confirmDelete(editing, dialog));
+            }
+        });
+        dialog.show();
+    }
+
+    private void confirmDelete(GameEntry entry, AlertDialog parentDialog) {
+        final String displayName = entry.name.isEmpty()
+                ? getString(R.string.edit_game)
+                : entry.name;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.delete_game_title)
+                .setMessage(getString(R.string.delete_game_message, displayName))
+                .setPositiveButton(R.string.delete, (d, w) -> {
+                    library.remove(entry);
                     updateViews();
                     background.run(() -> DosboxFolder.releaseUnusedPermissions(this));
-                    dialog.dismiss();
-                }));
-        dialog.show();
+                    parentDialog.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void refreshEditor() {
         if (editorView == null || editing == null) {
             return;
         }
-        ((TextView) editorView.findViewById(R.id.path_text)).setText(
-                describeFolder(editing.folderUri));
+        final TextView pathText = editorView.findViewById(R.id.path_text);
+        pathText.setText(describeFolder(editing.folderUri));
+        if (!editing.folderUri.isEmpty()) {
+            pathText.setError(null);
+        }
 
         final Set<String> unresolvedUris = new LinkedHashSet<>();
 
+        final boolean hasIcon = !editing.iconUri.isEmpty();
         setIcon(editorView.findViewById(R.id.icon_preview), editing.iconUri);
         ((TextView) editorView.findViewById(R.id.icon_text)).setText(
-                editing.iconUri.isEmpty() ? getString(R.string.no_icon_chosen)
-                                          : cachedDisplayName(editing.iconUri, unresolvedUris));
+                hasIcon ? cachedDisplayName(editing.iconUri, unresolvedUris)
+                        : getString(R.string.no_icon_chosen));
+        editorView.findViewById(R.id.icon_clear_button)
+                .setVisibility(hasIcon ? View.VISIBLE : View.GONE);
+
+        final boolean hasProfile = editing.controllerProfileUri != null
+                && !editing.controllerProfileUri.isEmpty();
+        ((TextView) editorView.findViewById(R.id.controller_profile_text)).setText(
+                hasProfile ? cachedDisplayName(editing.controllerProfileUri, unresolvedUris)
+                           : getString(R.string.controller_profile_global));
+        editorView.findViewById(R.id.controller_profile_clear_button)
+                .setVisibility(hasProfile ? View.VISIBLE : View.GONE);
 
         final LinearLayout configList = editorView.findViewById(R.id.config_list);
         configList.removeAllViews();
-        for (int i = 0; i < editing.configUris.size(); ++i) {
+        final int configCount = editing.configUris.size();
+        for (int i = 0; i < configCount; ++i) {
+            final int index = i;
             final String config = editing.configUris.get(i);
             final View row = LayoutInflater.from(this).inflate(R.layout.item_config, configList,
                                                                false);
             final String label = cachedDisplayName(config, unresolvedUris);
             ((TextView) row.findViewById(R.id.config_name)).setText(
                     String.format(Locale.ROOT, CONFIG_LABEL_FORMAT, i + 1, label));
+
+            final View moveUp = row.findViewById(R.id.move_up_button);
+            moveUp.setEnabled(index > 0);
+            moveUp.setOnClickListener(v -> {
+                if (index > 0) {
+                    Collections.swap(editing.configUris, index, index - 1);
+                    refreshEditor();
+                }
+            });
+
+            final View moveDown = row.findViewById(R.id.move_down_button);
+            moveDown.setEnabled(index < configCount - 1);
+            moveDown.setOnClickListener(v -> {
+                if (index < editing.configUris.size() - 1) {
+                    Collections.swap(editing.configUris, index, index + 1);
+                    refreshEditor();
+                }
+            });
+
             row.findViewById(R.id.remove_button).setOnClickListener(v -> {
-                editing.configUris.remove(config);
+                editing.configUris.remove(index);
                 refreshEditor();
             });
             configList.addView(row);
@@ -534,7 +818,10 @@ public class LauncherActivity extends AppCompatActivity {
         if (editing.name.isEmpty()) {
             editing.name = StorageNames.lastPathComponent(
                     DocumentsContract.getTreeDocumentId(treeUri));
-            ((TextInputEditText) editorView.findViewById(R.id.name_input)).setText(editing.name);
+            if (editorView != null) {
+                ((TextInputEditText) editorView.findViewById(R.id.name_input))
+                        .setText(editing.name);
+            }
         }
         if (editing.iconUri.isEmpty()) {
             final int sessionId = editorSessionId;
@@ -590,14 +877,32 @@ public class LauncherActivity extends AppCompatActivity {
         refreshEditor();
     }
 
-    // Adds the picked configs after the existing ones
+    private void onControllerProfilePicked(Uri uri) {
+        if (uri == null || editing == null) {
+            return;
+        }
+        DosboxFolder.keepAccess(this, uri);
+        editing.controllerProfileUri = uri.toString();
+        refreshEditor();
+    }
+
+    // Adds the picked configs after the existing ones, skipping duplicates
     private void onConfigsPicked(List<Uri> uris) {
         if (uris == null || editing == null) {
             return;
         }
+        boolean skippedDuplicate = false;
         for (Uri uri : uris) {
+            final String uriString = uri.toString();
+            if (editing.configUris.contains(uriString)) {
+                skippedDuplicate = true;
+                continue;
+            }
             DosboxFolder.keepAccess(this, uri);
-            editing.configUris.add(uri.toString());
+            editing.configUris.add(uriString);
+        }
+        if (skippedDuplicate) {
+            showMessage(R.string.config_already_added);
         }
         refreshEditor();
     }

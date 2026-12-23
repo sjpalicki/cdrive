@@ -21,6 +21,7 @@ public class GameEntryTest {
         entry.name = "DOOM";
         entry.folderUri = "content://folder";
         entry.iconUri = "content://icon";
+        entry.controllerProfileUri = "content://doom_controller.cfg";
         entry.configUris.addAll(Arrays.asList("content://a.conf", "content://b.conf"));
         return entry;
     }
@@ -33,6 +34,7 @@ public class GameEntryTest {
         assertEquals(entry.name, copy.name);
         assertEquals(entry.folderUri, copy.folderUri);
         assertEquals(entry.iconUri, copy.iconUri);
+        assertEquals(entry.controllerProfileUri, copy.controllerProfileUri);
         assertEquals(entry.configUris, copy.configUris);
     }
 
@@ -43,6 +45,7 @@ public class GameEntryTest {
         assertFalse(entry.id.isEmpty());
         assertEquals("", entry.folderUri);
         assertEquals("", entry.iconUri);
+        assertEquals("", entry.controllerProfileUri);
         assertTrue(entry.configUris.isEmpty());
     }
 
@@ -56,7 +59,9 @@ public class GameEntryTest {
         final GameEntry entry = sampleEntry();
         final GameEntry copy = entry.copy();
         copy.configUris.add("content://c.conf");
+        copy.controllerProfileUri = "";
         assertEquals(2, entry.configUris.size());
+        assertEquals("content://doom_controller.cfg", entry.controllerProfileUri);
         assertEquals(entry.id, copy.id);
     }
 }

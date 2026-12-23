@@ -7,12 +7,14 @@ import android.content.Context;
 import android.util.Log;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Reader;
+import java.io.StringWriter;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -144,6 +146,7 @@ final class ControllerBindings {
     static final Key[] KEYS = buildKeys();
 
     private static final int NUM_FUNCTION_KEYS = 12;
+    private static final int NUM_KEYPAD_DIGITS = 10;
 
     private static Key[] buildKeys() {
         final List<Key> keys = new ArrayList<>();
@@ -176,7 +179,7 @@ final class ControllerBindings {
             {"pause", "Pause"},
         };
         addKeys(keys, more);
-        for (int i = 0; i <= 9; ++i) {
+        for (int i = 0; i < NUM_KEYPAD_DIGITS; ++i) {
             keys.add(new Key("kp" + i, "Keypad " + i));
         }
         final String[][] keypad = {
@@ -244,26 +247,60 @@ final class ControllerBindings {
         values.put(key(player, input), action);
     }
 
+    static final String ACTIVE_FILE_NAME = "active_controller.cfg";
+
     static ControllerBindings load(Context context) {
-        final File file = new File(context.getFilesDir(), FILE_NAME);
+        return loadFile(context, FILE_NAME);
+    }
+
+    static ControllerBindings loadActive(Context context) {
+        final File active = new File(context.getFilesDir(), ACTIVE_FILE_NAME);
+        return active.isFile() ? loadFile(context, ACTIVE_FILE_NAME) : load(context);
+    }
+
+    static ControllerBindings loadFile(Context context, String fileName) {
+        final File file = new File(context.getFilesDir(), fileName);
         if (!file.isFile()) {
             return defaults();
         }
         try (Reader reader = new FileReader(file)) {
-            return read(reader);
+            final ControllerBindings parsed = read(reader);
+            return (parsed != null) ? parsed : defaults();
         } catch (IOException e) {
-            Log.e(TAG, "Cannot read the controller bindings", e);
+            Log.e(TAG, "Cannot read controller bindings from " + fileName, e);
             return defaults();
         }
     }
 
     void save(Context context) {
-        final File file = new File(context.getFilesDir(), FILE_NAME);
-        try (Writer writer = new FileWriter(file)) {
-            write(writer);
-        } catch (IOException e) {
-            Log.e(TAG, "Cannot save the controller bindings", e);
+        saveFile(context, FILE_NAME);
+    }
+
+    void saveActive(Context context) {
+        saveFile(context, ACTIVE_FILE_NAME);
+    }
+
+    static void clearActive(Context context) {
+        final File active = new File(context.getFilesDir(), ACTIVE_FILE_NAME);
+        if (active.exists() && !active.delete()) {
+            Log.w(TAG, "Cannot delete " + active);
         }
+    }
+
+    private void saveFile(Context context, String fileName) {
+        final File file = new File(context.getFilesDir(), fileName);
+        try {
+            final byte[] bytes = writeToString().getBytes(StandardCharsets.UTF_8);
+            IoUtils.copyToFileAtomically(() -> new ByteArrayInputStream(bytes), file);
+        } catch (IOException e) {
+            Log.e(TAG, "Cannot save controller bindings to " + fileName, e);
+        }
+    }
+
+    String writeToString() throws IOException {
+        final StringWriter writer = new StringWriter();
+        write(writer);
+        return writer.toString();
     }
 
     // Also reads bindings files the user saved; inputs a file leaves out keep

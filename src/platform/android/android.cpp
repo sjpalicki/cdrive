@@ -20,6 +20,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "capture/capture.h"
 #include "dosbox.h"
 #include "gui/common.h"
 #include "gui/mapper.h"
@@ -42,14 +43,15 @@ constexpr Uint32 InvalidEventType = static_cast<Uint32>(-1);
 
 // Must match the constants in DosboxActivity.java
 enum class MenuAction {
-	ShowKeyboard = 0,
-	OpenMapper   = 1,
-	TogglePause  = 2,
-	Quit         = 3,
+	OpenMapper     = 1,
+	TogglePause    = 2,
+	Quit           = 3,
 
 	// The emulator is back in front; the settings screens may have changed
 	// the bindings and the touchscreen settings meanwhile
 	ReloadSettings = 4,
+
+	TakeScreenshot = 5,
 };
 
 static std::atomic<Uint32> menu_event_type = 0;
@@ -285,16 +287,9 @@ void ToggleKeyboard()
 	call_activity("toggleKeyboard");
 }
 
-void ShowKeyboard()
-{
-	call_activity("showKeyboard");
-}
-
 static void handle_menu_action(const MenuAction action)
 {
 	switch (action) {
-	case MenuAction::ShowKeyboard: ShowKeyboard(); break;
-
 	case MenuAction::OpenMapper: MAPPER_Run(false); break;
 
 	case MenuAction::TogglePause:
@@ -311,6 +306,8 @@ static void handle_menu_action(const MenuAction action)
 		Controller::LoadBindings();
 		Touchpad::LoadSettings();
 		break;
+
+	case MenuAction::TakeScreenshot: CAPTURE_TakeScreenshot(); break;
 	}
 }
 
@@ -442,6 +439,13 @@ Java_io_github_sjpalicki_cdrive_DosboxActivity_nativeMenuAction(JNIEnv*, jclass,
 	event.type      = event_type;
 	event.user.code = action;
 	SDL_PushEvent(&event);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_sjpalicki_cdrive_DosboxActivity_nativeIsPaused(JNIEnv*, jclass)
+{
+	return (DOSBOX_IsPaused() || DOSBOX_IsPauseRequested()) ? JNI_TRUE
+	                                                        : JNI_FALSE;
 }
 
 // Called from the on-screen keyboard in PcKeyboardView.java (on the UI

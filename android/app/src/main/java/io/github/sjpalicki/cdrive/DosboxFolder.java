@@ -155,6 +155,9 @@ public final class DosboxFolder {
             if (entry.iconUri != null && !entry.iconUri.isEmpty()) {
                 inUse.add(Uri.parse(entry.iconUri));
             }
+            if (entry.controllerProfileUri != null && !entry.controllerProfileUri.isEmpty()) {
+                inUse.add(Uri.parse(entry.controllerProfileUri));
+            }
             for (String config : entry.configUris) {
                 if (config != null && !config.isEmpty()) {
                     inUse.add(Uri.parse(config));

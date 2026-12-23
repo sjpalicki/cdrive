@@ -121,4 +121,32 @@
     <string name="settings_keyboard_opacity">Opacity: %1$d%%</string>
     <string name="settings_keyboard_opacity_title">On-screen keyboard opacity</string>
     <string name="menu_hide_keyboard">Hide keyboard</string>
+    <string name="menu_resume">Resume</string>
+    <string name="menu_screenshot">Take screenshot</string>
+    <string name="menu_screenshot_saved">Screenshot requested</string>
+
+    <!-- App editor enhancements -->
+    <string name="clear">Clear</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="field_controller_profile">Controller profile (optional)</string>
+    <string name="controller_profile_global">Use global default</string>
+    <string name="controller_profile_missing">The controller profile of this application can\'t be read. Edit the application and choose it again.</string>
+    <string name="config_already_added">That config file is already in the list</string>
+    <string name="delete_game_title">Delete application?</string>
+    <string name="delete_game_message">Remove \"%1$s\" from the library? Its files on storage won\'t be deleted.</string>
+
+    <!-- Controller screen enhancements -->
+    <string name="controller_detect_button">Press a button</string>
+    <string name="controller_detect_message">Press any button on your controller to select and bind it.</string>
+    <string name="controller_reset_title">Reset bindings?</string>
+    <string name="controller_reset_message">Restore all controller bindings to their defaults?</string>
+    <string name="controller_profile_subtitle">Profile: %1$s</string>
+
+    <!-- Theme selector -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

@@ -54,7 +54,6 @@ readonly FORBIDDEN_PERMISSIONS=(
 readonly REQUIRED_JAVA_METHODS=(
 	"Lio/github/sjpalicki/cdrive/DosboxActivity; showMenu ()V"
 	"Lio/github/sjpalicki/cdrive/DosboxActivity; toggleKeyboard ()V"
-	"Lio/github/sjpalicki/cdrive/DosboxActivity; showKeyboard ()V"
 	"Lio/github/sjpalicki/cdrive/SafBridge; open (Ljava/lang/String;I)I"
 	"Lio/github/sjpalicki/cdrive/SafBridge; stat (Ljava/lang/String;)[J"
 	"Lio/github/sjpalicki/cdrive/SafBridge; list (Ljava/lang/String;)[Ljava/lang/String;"

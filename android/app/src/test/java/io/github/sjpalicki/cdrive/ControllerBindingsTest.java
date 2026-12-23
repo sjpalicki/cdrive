@@ -193,4 +193,46 @@ public class ControllerBindingsTest {
             assertTrue("Duplicate input " + input.id, ids.add(input.id));
         }
     }
+
+    @Test
+    public void gamepadKeyCodeDetectionMapsButtonsAndDpadModes() {
+        assertEquals("a", ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_BUTTON_A, false));
+        assertEquals("lb", ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_BUTTON_L1, false));
+        assertEquals("rt", ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_BUTTON_R2, false));
+        assertEquals("back", ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_BUTTON_SELECT, false));
+        assertEquals("start", ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_BUTTON_START, false));
+        assertEquals(ControllerBindings.DPAD, ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_DPAD_UP, false));
+        assertEquals("dpad_up", ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_DPAD_UP, true));
+        assertEquals("dpad_right", ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_DPAD_RIGHT, true));
+        assertNull(ControllerActivity.keyCodeToInputId(
+                android.view.KeyEvent.KEYCODE_VOLUME_UP, false));
+    }
+
+    @Test
+    public void themeSettingsMapToNightModes() {
+        assertEquals(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
+                     ThemeSettings.toNightMode(ThemeSettings.MODE_SYSTEM));
+        assertEquals(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO,
+                     ThemeSettings.toNightMode(ThemeSettings.MODE_LIGHT));
+        assertEquals(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES,
+                     ThemeSettings.toNightMode(ThemeSettings.MODE_DARK));
+    }
+
+    @Test
+    public void activeProfileFileNameMatchesNativeController() throws IOException {
+        final String source = new String(
+                java.nio.file.Files.readAllBytes(
+                        java.nio.file.Paths.get("..", "..", "src", "platform", "android",
+                                                "controller.cpp")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(source.contains("\"" + ControllerBindings.ACTIVE_FILE_NAME + "\""));
+    }
 }

@@ -25,8 +25,6 @@ bool HandleEvent(const SDL_Event& event);
 // Shows or hides the app's own PC on-screen keyboard (PcKeyboardView.java)
 void ToggleKeyboard();
 
-void ShowKeyboard();
-
 // The emulator's window
 SDL_Window* GetWindow();
 

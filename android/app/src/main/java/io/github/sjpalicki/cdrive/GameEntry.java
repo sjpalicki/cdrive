@@ -12,13 +12,14 @@ import java.util.List;
 import java.util.UUID;
 
 // An application in the library: a folder (mounted as drive C:), an optional
-// icon, and config files that are loaded in the order they were added. All
-// are content URIs from the Storage Access Framework.
+// icon, config files loaded in order, and an optional per-game controller
+// profile. All are content URIs from the Storage Access Framework.
 public class GameEntry {
     public String id = UUID.randomUUID().toString();
     public String name = "";
     public String folderUri = "";
     public String iconUri = "";
+    public String controllerProfileUri = "";
     public List<String> configUris = new ArrayList<>();
 
     public GameEntry copy() {
@@ -27,6 +28,7 @@ public class GameEntry {
         entry.name = name;
         entry.folderUri = folderUri;
         entry.iconUri = iconUri;
+        entry.controllerProfileUri = controllerProfileUri;
         entry.configUris = new ArrayList<>(configUris);
         return entry;
     }
@@ -37,6 +39,7 @@ public class GameEntry {
         json.put("name", name);
         json.put("folder", folderUri);
         json.put("icon", iconUri);
+        json.put("controller_profile", controllerProfileUri);
         json.put("configs", new JSONArray(configUris));
         return json;
     }
@@ -47,6 +50,7 @@ public class GameEntry {
         entry.name = json.optString("name");
         entry.folderUri = json.optString("folder");
         entry.iconUri = json.optString("icon");
+        entry.controllerProfileUri = json.optString("controller_profile");
         final JSONArray configs = json.optJSONArray("configs");
         if (configs != null) {
             for (int i = 0; i < configs.length(); ++i) {

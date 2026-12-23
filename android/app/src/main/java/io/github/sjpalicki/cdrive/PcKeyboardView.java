@@ -8,8 +8,8 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.util.Log;
 import android.util.SparseArray;
-import android.view.ContextThemeWrapper;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -20,9 +20,14 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.MaterialColors;
 
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -169,8 +174,7 @@ public class PcKeyboardView extends View {
         setAlpha(opacity(context) / MAX_OPACITY_PERCENT);
 
         // Colours of the launcher's Material theme
-        final Context themed = DynamicColors.wrapContextIfAvailable(
-                new ContextThemeWrapper(context, R.style.LauncherTheme));
+        final Context themed = ThemeSettings.wrapMaterialContext(context);
         panelColour = MaterialColors.getColor(
                 themed, com.google.android.material.R.attr.colorSurfaceContainer,
                 FALLBACK_PANEL_COLOUR);
@@ -212,14 +216,49 @@ public class PcKeyboardView extends View {
         });
     }
 
+    private static final String TAG = LogTags.DOSBOX;
+    private static final String SETTINGS_FILE = "keyboard.cfg";
+    private static final int MIN_OPACITY_PERCENT = 10;
+    private static final int MAX_OPACITY_INT = 100;
+
+    void refreshOpacity() {
+        setAlpha(opacity(getContext()) / MAX_OPACITY_PERCENT);
+    }
+
     static int opacity(Context context) {
+        final File file = new File(context.getFilesDir(), SETTINGS_FILE);
+        if (file.isFile()) {
+            try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    final String trimmed = line.trim();
+                    if (trimmed.startsWith(PREF_OPACITY + "=")) {
+                        final int value = Integer.parseInt(
+                                trimmed.substring((PREF_OPACITY + "=").length()).trim());
+                        return Math.max(MIN_OPACITY_PERCENT, Math.min(MAX_OPACITY_INT, value));
+                    }
+                }
+            } catch (IOException | NumberFormatException e) {
+                Log.w(TAG, "Cannot read " + SETTINGS_FILE, e);
+            }
+        }
         return context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
                 .getInt(PREF_OPACITY, DEFAULT_OPACITY);
     }
 
     static void setOpacity(Context context, int percent) {
+        final int clamped = Math.max(MIN_OPACITY_PERCENT, Math.min(MAX_OPACITY_INT, percent));
+        final byte[] data = (PREF_OPACITY + "=" + clamped + "\n")
+                .getBytes(StandardCharsets.UTF_8);
+        try {
+            IoUtils.copyToFileAtomically(
+                    () -> new ByteArrayInputStream(data),
+                    new File(context.getFilesDir(), SETTINGS_FILE));
+        } catch (IOException e) {
+            Log.e(TAG, "Cannot save " + SETTINGS_FILE, e);
+        }
         context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
-                .edit().putInt(PREF_OPACITY, percent).apply();
+                .edit().putInt(PREF_OPACITY, clamped).apply();
     }
 
     // Layout

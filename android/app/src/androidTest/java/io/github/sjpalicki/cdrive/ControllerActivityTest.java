@@ -29,7 +29,17 @@ public class ControllerActivityTest {
     }
 
     // The d-pad's four directions are listed only when it acts as buttons
-    private static final int NUM_LISTED_INPUTS = ControllerBindings.INPUTS.length - 4;
+    private static final int NUM_LISTED_INPUTS = countDefaultListedInputs();
+
+    private static int countDefaultListedInputs() {
+        int count = 0;
+        for (ControllerBindings.Input input : ControllerBindings.INPUTS) {
+            if (!input.isDpadButton()) {
+                ++count;
+            }
+        }
+        return count;
+    }
 
     @Test
     public void listsEveryInputForBothPlayers() {

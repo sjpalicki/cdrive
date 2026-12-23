@@ -12,8 +12,13 @@ import java.io.File;
 // Puts the app back in the state of a fresh install, so the tests don't
 // depend on each other
 final class AppState {
-    private static final String[] PREFS = {"dosbox_folder", "library", "launcher", "config_sync"};
-    private static final String[] FILES = {"controller.cfg", "touch.cfg"};
+    private static final String[] PREFS = {
+        "dosbox_folder", "library", "launcher", "config_sync",
+        "keyboard_settings", "keyboard_state", "theme_settings",
+    };
+    private static final String[] FILES = {
+        "controller.cfg", "active_controller.cfg", "touch.cfg", "keyboard.cfg",
+    };
 
     private AppState() {}
 

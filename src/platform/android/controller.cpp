@@ -434,8 +434,16 @@ void LoadBindings()
 	mouse_speed  = DefaultMouseSpeed;
 
 	const auto internal_dir = GetInternalStoragePath();
-	std::ifstream file(internal_dir ? *internal_dir / BindingsFileName
-	                                : std_fs::path());
+	std_fs::path bindings_path = {};
+	if (internal_dir) {
+		constexpr auto ActiveBindingsFileName = "active_controller.cfg";
+		const auto active_path = *internal_dir / ActiveBindingsFileName;
+		std::error_code ec     = {};
+		bindings_path = std_fs::is_regular_file(active_path, ec)
+		                        ? active_path
+		                        : (*internal_dir / BindingsFileName);
+	}
+	std::ifstream file(bindings_path);
 	if (!file) {
 		for (auto& player : players) {
 			set_defaults(player);

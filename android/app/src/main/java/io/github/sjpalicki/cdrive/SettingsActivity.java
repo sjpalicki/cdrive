@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.widget.LinearLayout;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -41,14 +42,21 @@ public class SettingsActivity extends AppCompatActivity {
     // The touch modes in the order of the choices
     private static final int TOUCHPAD_MODE_INDEX = 0;
     private static final int TABLET_MODE_INDEX = 1;
+    private static final int NO_SELECTION = -1;
 
     private BackgroundRunner background;
 
     private LinearLayout list;
+    private View folderRow;
+    private View controllerRow;
+    private View touchRow;
+    private View keyboardRow;
+    private View themeRow;
     private ActivityResultLauncher<Uri> pickRootFolder;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeSettings.apply(this);
         DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
@@ -60,6 +68,8 @@ public class SettingsActivity extends AppCompatActivity {
         background = new BackgroundRunner(findViewById(R.id.progress));
         pickRootFolder = registerForActivityResult(
                 new ActivityResultContracts.OpenDocumentTree(), this::onRootFolderPicked);
+
+        buildRows();
     }
 
     @Override
@@ -75,33 +85,31 @@ public class SettingsActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    private void refresh() {
-        list.removeAllViews();
-
+    private void buildRows() {
         SettingRows.addHeader(list, R.string.settings_storage);
-        final Uri root = DosboxFolder.get(this);
-        SettingRows.addRow(list, R.drawable.ic_folder, getString(R.string.settings_folder_title),
-                           (root != null) ? StorageNames.describeTree(this, root)
-                                          : getString(R.string.no_folder_chosen),
-                           v -> pickRootFolder.launch(root));
+        folderRow = SettingRows.addRow(list, R.drawable.ic_folder,
+                                       getString(R.string.settings_folder_title), null,
+                                       v -> pickRootFolder.launch(DosboxFolder.get(this)));
 
         SettingRows.addHeader(list, R.string.settings_input);
-        final boolean usesJoystick = ControllerBindings.load(this).usesJoystick();
-        SettingRows.addRow(list, R.drawable.ic_gamepad, getString(R.string.settings_controller),
-                           getString(usesJoystick ? R.string.settings_controller_joystick
-                                                  : R.string.settings_controller_bindings),
-                           v -> startActivity(new Intent(this, ControllerActivity.class)));
-        SettingRows.addRow(list, R.drawable.ic_touch, getString(R.string.settings_touch),
-                           getString(TouchSettings.isTabletMode(this) ? R.string.touch_tablet
-                                                                      : R.string.touch_touchpad),
-                           v -> chooseTouchMode());
-        SettingRows.addRow(list, R.drawable.ic_keyboard, getString(R.string.settings_keyboard),
-                           getString(R.string.settings_keyboard_opacity,
-                                     PcKeyboardView.opacity(this)),
-                           v -> chooseKeyboardOpacity());
+        controllerRow = SettingRows.addRow(list, R.drawable.ic_gamepad,
+                                           getString(R.string.settings_controller), null,
+                                           v -> startActivity(
+                                                   new Intent(this, ControllerActivity.class)));
+        touchRow = SettingRows.addRow(list, R.drawable.ic_touch,
+                                      getString(R.string.settings_touch), null,
+                                      v -> chooseTouchMode());
+        keyboardRow = SettingRows.addRow(list, R.drawable.ic_keyboard,
+                                         getString(R.string.settings_keyboard), null,
+                                         v -> chooseKeyboardOpacity());
         SettingRows.addRow(list, R.drawable.ic_tune, getString(R.string.menu_mapper_advanced),
                            getString(R.string.settings_mapper_summary),
                            v -> finishWith(ACTION_RUN_MAPPER));
+
+        SettingRows.addHeader(list, R.string.settings_appearance);
+        themeRow = SettingRows.addRow(list, R.drawable.ic_palette,
+                                      getString(R.string.settings_theme), null,
+                                      v -> chooseTheme());
 
         SettingRows.addHeader(list, R.string.settings_dosbox);
         SettingRows.addRow(list, R.drawable.ic_terminal,
@@ -114,15 +122,38 @@ public class SettingsActivity extends AppCompatActivity {
                            v -> finishWith(ACTION_QUIT));
     }
 
+    private void refresh() {
+        final Uri root = DosboxFolder.get(this);
+        SettingRows.setSummary(folderRow, (root != null)
+                ? StorageNames.describeTree(this, root)
+                : getString(R.string.no_folder_chosen));
+
+        final boolean usesJoystick = ControllerBindings.load(this).usesJoystick();
+        SettingRows.setSummary(controllerRow, getString(usesJoystick
+                ? R.string.settings_controller_joystick
+                : R.string.settings_controller_bindings));
+
+        SettingRows.setSummary(touchRow, getString(TouchSettings.isTabletMode(this)
+                ? R.string.touch_tablet
+                : R.string.touch_touchpad));
+
+        SettingRows.setSummary(keyboardRow, getString(
+                R.string.settings_keyboard_opacity, PcKeyboardView.opacity(this)));
+
+        SettingRows.setSummary(themeRow, getString(ThemeSettings.labelRes(
+                ThemeSettings.getMode(this))));
+    }
+
     private void finishWith(String action) {
         setResult(RESULT_OK, new Intent().putExtra(EXTRA_ACTION, action));
         finish();
     }
 
     private void chooseTouchMode() {
-        final String[] labels = new String[2];
-        labels[TOUCHPAD_MODE_INDEX] = getString(R.string.touch_touchpad_description);
-        labels[TABLET_MODE_INDEX] = getString(R.string.touch_tablet_description);
+        final String[] labels = {
+            getString(R.string.touch_touchpad_description),
+            getString(R.string.touch_tablet_description),
+        };
         final int checked = TouchSettings.isTabletMode(this) ? TABLET_MODE_INDEX
                                                              : TOUCHPAD_MODE_INDEX;
         Dialogs.showSingleChoice(this, R.string.settings_touch, labels, checked, which -> {
@@ -134,7 +165,7 @@ public class SettingsActivity extends AppCompatActivity {
     private void chooseKeyboardOpacity() {
         final int[] values = PcKeyboardView.OPACITY_CHOICES;
         final String[] labels = new String[values.length];
-        int checked = -1;
+        int checked = NO_SELECTION;
         for (int i = 0; i < values.length; ++i) {
             labels[i] = values[i] + "%";
             if (values[i] == PcKeyboardView.opacity(this)) {
@@ -144,6 +175,31 @@ public class SettingsActivity extends AppCompatActivity {
         Dialogs.showSingleChoice(this, R.string.settings_keyboard_opacity_title, labels, checked,
                                  which -> {
             PcKeyboardView.setOpacity(this, values[which]);
+            refresh();
+        });
+    }
+
+    private void chooseTheme() {
+        final int[] modes = {
+            ThemeSettings.MODE_SYSTEM,
+            ThemeSettings.MODE_LIGHT,
+            ThemeSettings.MODE_DARK,
+        };
+        final String[] labels = {
+            getString(R.string.theme_system),
+            getString(R.string.theme_light),
+            getString(R.string.theme_dark),
+        };
+        final int current = ThemeSettings.getMode(this);
+        int checked = 0;
+        for (int i = 0; i < modes.length; ++i) {
+            if (modes[i] == current) {
+                checked = i;
+                break;
+            }
+        }
+        Dialogs.showSingleChoice(this, R.string.settings_theme, labels, checked, which -> {
+            ThemeSettings.setMode(this, modes[which]);
             refresh();
         });
     }
