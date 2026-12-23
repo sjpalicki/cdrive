@@ -173,7 +173,9 @@ jobs:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
+          profile: pixel_6
           disable-animations: true
+          disable-spellchecker: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: android/scripts/run-instrumented-tests.sh dist/*.apk dist-tests/*.apk
 

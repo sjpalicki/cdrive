@@ -33,6 +33,12 @@ trap 'rm -f "$output"' EXIT
 # Clear earlier boot noise so failure logs come from this test run
 adb logcat -c || true
 
+# Prevent freshly booted emulator system/ANR dialogs from stealing Espresso focus
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+
 # "am instrument" exits with 0 even when tests fail or zero tests run, so
 # verify that at least one test passed and no failures were reported
 adb shell am instrument -w "$TEST_PACKAGE/$RUNNER" | tr -d '\r' | tee "$output"
