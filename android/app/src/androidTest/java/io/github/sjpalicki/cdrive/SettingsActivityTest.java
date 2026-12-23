@@ -46,7 +46,7 @@ public class SettingsActivityTest {
         try (ActivityScenario<SettingsActivity> scenario =
                      ActivityScenario.launch(SettingsActivity.class)) {
             onView(withText(R.string.settings_touch)).perform(scrollTo(), click());
-            onView(withText(R.string.touch_tablet_description)).inRoot(isDialog()).perform(click());
+            AppState.selectDialogItem(R.string.touch_tablet_description);
             onView(withText(R.string.touch_tablet)).inRoot(not(isDialog()))
                     .check(matches(isDisplayed()));
         }
@@ -58,7 +58,7 @@ public class SettingsActivityTest {
         try (ActivityScenario<SettingsActivity> scenario =
                      ActivityScenario.launch(SettingsActivity.class)) {
             onView(withText(R.string.settings_theme)).perform(scrollTo(), click());
-            onView(withText(R.string.theme_dark)).perform(click());
+            AppState.selectDialogItem(R.string.theme_dark);
         }
         assertEquals(ThemeSettings.MODE_DARK, ThemeSettings.getMode(AppState.context()));
     }

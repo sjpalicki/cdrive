@@ -3,11 +3,22 @@
 
 package io.github.sjpalicki.cdrive;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
+
 import android.content.Context;
 import android.os.SystemClock;
+import android.view.View;
+import android.widget.ListAdapter;
+import android.widget.ListView;
 
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.test.espresso.UiController;
+import androidx.test.espresso.ViewAction;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.hamcrest.Matcher;
 
 import java.io.File;
 import java.util.function.BooleanSupplier;
@@ -53,5 +64,37 @@ final class AppState {
             SystemClock.sleep(POLL_INTERVAL_MS);
         }
         return condition.getAsBoolean();
+    }
+
+    // Selects a single-choice AlertDialog ListView item without relying on
+    // synthetic touch timing (which slow CI emulators can misread as a long press).
+    static void selectDialogItem(int labelRes) {
+        final String label = context().getString(labelRes);
+        onView(isAssignableFrom(ListView.class)).inRoot(isDialog()).perform(new ViewAction() {
+            @Override
+            public Matcher<View> getConstraints() {
+                return isAssignableFrom(ListView.class);
+            }
+
+            @Override
+            public String getDescription() {
+                return "select dialog item \"" + label + "\"";
+            }
+
+            @Override
+            public void perform(UiController uiController, View view) {
+                final ListView list = (ListView) view;
+                final ListAdapter adapter = list.getAdapter();
+                for (int i = 0; i < adapter.getCount(); ++i) {
+                    if (label.equals(String.valueOf(adapter.getItem(i)))) {
+                        final View child = list.getChildAt(i - list.getFirstVisiblePosition());
+                        list.performItemClick(child, i, adapter.getItemId(i));
+                        uiController.loopMainThreadUntilIdle();
+                        return;
+                    }
+                }
+                throw new AssertionError("Dialog item not found: " + label);
+            }
+        });
     }
 }
