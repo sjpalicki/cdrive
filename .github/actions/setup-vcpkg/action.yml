@@ -79,7 +79,7 @@ runs:
         echo "cacheKey=vcpkg-${VCPKG_SHORT_HASH}-bin-cache-${{ inputs.name_os }}-${{ inputs.arch }}-${INPUTS_COMPILER}${INPUTS_COMPILER_VERSION}${ImageOS}-${ImageVersion}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-ports/**', 'vcpkg-triplets/**', 'extras/linux/ubuntu-24.04-packages.txt') }}" >> $GITHUB_OUTPUT
 
     - name: Restore vcpkg binary cache
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       id:   vcpkg_bin_cache
       with:
         path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
@@ -100,7 +100,7 @@ runs:
         echo "cacheKey=vcpkg-${VCPKG_SHORT_HASH}-downloads-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-ports/**') }}" >> $GITHUB_OUTPUT
 
     - name: Restore vcpkg downloads cache
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       id:   vcpkg_downloads_cache
       with:
         path: ${{ env.VCPKG_DOWNLOADS }}

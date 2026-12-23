@@ -72,7 +72,8 @@ public class ControllerActivity extends AppCompatActivity {
     // The player whose bindings are shown
     private int player = ControllerBindings.PLAYER1;
 
-    // How rows look while the bindings are off in joystick mode
+    // How rows look while the bindings are on or off in joystick mode
+    private static final float ENABLED_ROW_ALPHA = 1.0f;
     private static final float DISABLED_ROW_ALPHA = 0.5f;
 
     // Saved and loaded bindings files; the file pickers open in the
@@ -448,7 +449,7 @@ public class ControllerActivity extends AppCompatActivity {
             ((TextView) row.findViewById(R.id.input_binding))
                     .setText(ControllerBindings.describe(this, bindings.get(player, input)));
             row.setEnabled(enabled);
-            row.setAlpha(enabled ? 1.0f : DISABLED_ROW_ALPHA);
+            row.setAlpha(enabled ? ENABLED_ROW_ALPHA : DISABLED_ROW_ALPHA);
         }
     }
 

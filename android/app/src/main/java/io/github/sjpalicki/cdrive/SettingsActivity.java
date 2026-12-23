@@ -39,11 +39,6 @@ public class SettingsActivity extends AppCompatActivity {
 
     private static final String SOURCE_URL = "https://github.com/sjpalicki/cdrive";
 
-    // The touch modes in the order of the choices
-    private static final int TOUCHPAD_MODE_INDEX = 0;
-    private static final int TABLET_MODE_INDEX = 1;
-    private static final int NO_SELECTION = -1;
-
     private BackgroundRunner background;
 
     private LinearLayout list;
@@ -100,10 +95,11 @@ public class SettingsActivity extends AppCompatActivity {
                                                    new Intent(this, ControllerActivity.class)));
         touchRow = SettingRows.addRow(list, R.drawable.ic_touch,
                                       getString(R.string.settings_touch), null,
-                                      v -> chooseTouchMode());
-        keyboardRow = SettingRows.addRow(list, R.drawable.ic_keyboard,
-                                         getString(R.string.settings_keyboard), null,
-                                         v -> chooseKeyboardOpacity());
+                                      v -> Dialogs.showTouchMode(this, this, this::refresh));
+        keyboardRow = SettingRows.addRow(
+                list, R.drawable.ic_keyboard,
+                getString(R.string.settings_keyboard), null,
+                v -> Dialogs.showKeyboardOpacity(this, this, this::refresh));
         SettingRows.addRow(list, R.drawable.ic_tune, getString(R.string.menu_mapper_advanced),
                            getString(R.string.settings_mapper_summary),
                            v -> finishWith(ACTION_RUN_MAPPER));
@@ -149,36 +145,6 @@ public class SettingsActivity extends AppCompatActivity {
     private void finishWith(String action) {
         setResult(RESULT_OK, new Intent().putExtra(EXTRA_ACTION, action));
         finish();
-    }
-
-    private void chooseTouchMode() {
-        final String[] labels = {
-            getString(R.string.touch_touchpad_description),
-            getString(R.string.touch_tablet_description),
-        };
-        final int checked = TouchSettings.isTabletMode(this) ? TABLET_MODE_INDEX
-                                                             : TOUCHPAD_MODE_INDEX;
-        Dialogs.showSingleChoice(this, R.string.settings_touch, labels, checked, which -> {
-            TouchSettings.setTabletMode(this, which == TABLET_MODE_INDEX);
-            refresh();
-        });
-    }
-
-    private void chooseKeyboardOpacity() {
-        final int[] values = PcKeyboardView.OPACITY_CHOICES;
-        final String[] labels = new String[values.length];
-        int checked = NO_SELECTION;
-        for (int i = 0; i < values.length; ++i) {
-            labels[i] = values[i] + "%";
-            if (values[i] == PcKeyboardView.opacity(this)) {
-                checked = i;
-            }
-        }
-        Dialogs.showSingleChoice(this, R.string.settings_keyboard_opacity_title, labels, checked,
-                                 which -> {
-            PcKeyboardView.setOpacity(this, values[which]);
-            refresh();
-        });
     }
 
     private void chooseTheme() {

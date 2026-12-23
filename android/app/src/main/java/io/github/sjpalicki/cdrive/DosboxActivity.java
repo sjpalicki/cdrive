@@ -47,14 +47,10 @@ public class DosboxActivity extends SDLActivity {
     private static final int MENU_KEYBOARD_OPACITY = 103;
     private static final int MENU_QUIT_APP = 104;
 
-    private static final int TOUCHPAD_MODE_INDEX = 0;
-    private static final int TABLET_MODE_INDEX = 1;
-    private static final int NO_SELECTION = -1;
-
     // Closes the launcher too once DOSBox has shut down
     private boolean quitApp = false;
 
-    private AlertDialog menuDialog;
+    private AlertDialog activeDialog;
     private PcKeyboardView keyboard;
 
     // Menu actions for the emulator run once its window has focus again, so
@@ -135,7 +131,8 @@ public class DosboxActivity extends SDLActivity {
     // Select + Start combo is pressed
     public void showMenu() {
         runOnUiThread(() -> {
-            if (isFinishing() || isDestroyed() || (menuDialog != null && menuDialog.isShowing())) {
+            if (isFinishing() || isDestroyed()
+                    || (activeDialog != null && activeDialog.isShowing())) {
                 return;
             }
             final Context themed = ThemeSettings.wrapMaterialContext(this);
@@ -181,23 +178,28 @@ public class DosboxActivity extends SDLActivity {
 
             final ScrollView scroll = new ScrollView(themed);
             scroll.addView(items);
-            menuDialog = new MaterialAlertDialogBuilder(themed)
+            activeDialog = new MaterialAlertDialogBuilder(themed)
                     .setTitle(R.string.app_name)
                     .setView(scroll)
                     .setNegativeButton(R.string.menu_close, null)
                     .create();
-            menuDialog.show();
+            activeDialog.show();
         });
     }
 
     private void addMenuRow(LinearLayout parent, int iconRes, int titleRes, CharSequence summary,
                             int action) {
         SettingRows.addRow(parent, iconRes, getString(titleRes), summary, v -> {
-            if (menuDialog != null) {
-                menuDialog.dismiss();
-            }
+            dismissActiveDialog();
             onMenuAction(action);
         });
+    }
+
+    private void dismissActiveDialog() {
+        if (activeDialog != null && activeDialog.isShowing()) {
+            activeDialog.dismiss();
+        }
+        activeDialog = null;
     }
 
     // Called from native code too (the three-finger tap)
@@ -234,7 +236,11 @@ public class DosboxActivity extends SDLActivity {
             return;
         }
         if (action == MENU_TAKE_SCREENSHOT) {
-            Toast.makeText(this, R.string.menu_screenshot_saved, Toast.LENGTH_SHORT).show();
+            final boolean isPaused = !mBrokenLibraries && nativeIsPaused();
+            Toast.makeText(this,
+                           isPaused ? R.string.menu_screenshot_paused
+                                    : R.string.menu_screenshot_saved,
+                           Toast.LENGTH_SHORT).show();
             pendingMenuAction = MENU_TAKE_SCREENSHOT;
             return;
         }
@@ -249,15 +255,7 @@ public class DosboxActivity extends SDLActivity {
         if (isFinishing() || isDestroyed()) {
             return;
         }
-        final Context themed = ThemeSettings.wrapMaterialContext(this);
-        final String[] labels = {
-            getString(R.string.touch_touchpad_description),
-            getString(R.string.touch_tablet_description),
-        };
-        final int checked = TouchSettings.isTabletMode(this) ? TABLET_MODE_INDEX
-                                                             : TOUCHPAD_MODE_INDEX;
-        Dialogs.showSingleChoice(themed, R.string.settings_touch, labels, checked, which -> {
-            TouchSettings.setTabletMode(this, which == TABLET_MODE_INDEX);
+        activeDialog = Dialogs.showTouchMode(ThemeSettings.wrapMaterialContext(this), this, () -> {
             if (!mBrokenLibraries) {
                 nativeMenuAction(MENU_RELOAD_SETTINGS);
             }
@@ -268,24 +266,12 @@ public class DosboxActivity extends SDLActivity {
         if (isFinishing() || isDestroyed()) {
             return;
         }
-        final Context themed = ThemeSettings.wrapMaterialContext(this);
-        final int[] values = PcKeyboardView.OPACITY_CHOICES;
-        final String[] labels = new String[values.length];
-        int checked = NO_SELECTION;
-        final int current = PcKeyboardView.opacity(this);
-        for (int i = 0; i < values.length; ++i) {
-            labels[i] = values[i] + "%";
-            if (values[i] == current) {
-                checked = i;
-            }
-        }
-        Dialogs.showSingleChoice(themed, R.string.settings_keyboard_opacity_title, labels, checked,
-                                 which -> {
-            PcKeyboardView.setOpacity(this, values[which]);
-            if (keyboard != null) {
-                keyboard.refreshOpacity();
-            }
-        });
+        activeDialog = Dialogs.showKeyboardOpacity(
+                ThemeSettings.wrapMaterialContext(this), this, () -> {
+                    if (keyboard != null) {
+                        keyboard.refreshOpacity();
+                    }
+                });
     }
 
     // The built-in controller of a handheld counts too
@@ -316,9 +302,7 @@ public class DosboxActivity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
-        if (menuDialog != null && menuDialog.isShowing()) {
-            menuDialog.dismiss();
-        }
+        dismissActiveDialog();
         super.onDestroy();
 
         // The emulator's global state can't be reinitialised within the

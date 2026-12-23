@@ -124,6 +124,7 @@
     <string name="menu_resume">Resume</string>
     <string name="menu_screenshot">Take screenshot</string>
     <string name="menu_screenshot_saved">Saving screenshot to Captures</string>
+    <string name="menu_screenshot_paused">Screenshot queued; resume to save to Captures</string>
 
     <!-- App editor enhancements -->
     <string name="clear">Clear</string>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Vendored upstream SDL3 Android Java glue (kept unmodified) -->
+    <issue id="all">
+        <ignore path="**/org/libsdl/app/**" />
+    </issue>
+</lint>

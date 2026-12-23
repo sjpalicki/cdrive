@@ -31,7 +31,7 @@ final class AppState {
         "keyboard_settings", "keyboard_state", "theme_settings",
     };
     private static final String[] FILES = {
-        "controller.cfg", "active_controller.cfg", "touch.cfg", "keyboard.cfg",
+        "controller.cfg", "active_controller.cfg", "touch.cfg", "keyboard.cfg", "theme.cfg",
     };
     private static final long POLL_INTERVAL_MS = 100L;
 
@@ -69,7 +69,10 @@ final class AppState {
     // Selects a single-choice AlertDialog ListView item without relying on
     // synthetic touch timing (which slow CI emulators can misread as a long press).
     static void selectDialogItem(int labelRes) {
-        final String label = context().getString(labelRes);
+        selectDialogItem(context().getString(labelRes));
+    }
+
+    static void selectDialogItem(String label) {
         onView(isAssignableFrom(ListView.class)).inRoot(isDialog()).perform(new ViewAction() {
             @Override
             public Matcher<View> getConstraints() {

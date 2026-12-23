@@ -11,20 +11,20 @@ public class StorageNamesTest {
 
     @Test
     public void childDocumentIdOfAVolumeRoot() {
-        assertEquals("primary:DOSBox", StorageNames.childDocumentId("primary:", "DOSBox"));
+        assertEquals("primary:CDrive", StorageNames.childDocumentId("primary:", "CDrive"));
     }
 
     @Test
     public void childDocumentIdOfAFolder() {
-        assertEquals("primary:DOSBox/Applications",
-                     StorageNames.childDocumentId("primary:DOSBox", "Applications"));
+        assertEquals("primary:CDrive/Applications",
+                     StorageNames.childDocumentId("primary:CDrive", "Applications"));
         assertEquals("1234-5678:Games/DOOM/SAVES",
                      StorageNames.childDocumentId("1234-5678:Games", "DOOM/SAVES"));
     }
 
     @Test
     public void childDocumentIdWithoutAPathIsTheParent() {
-        assertEquals("primary:DOSBox", StorageNames.childDocumentId("primary:DOSBox", ""));
+        assertEquals("primary:CDrive", StorageNames.childDocumentId("primary:CDrive", ""));
     }
 
     @Test

@@ -226,39 +226,54 @@ public class PcKeyboardView extends View {
     }
 
     static int opacity(Context context) {
-        final File file = new File(context.getFilesDir(), SETTINGS_FILE);
-        if (file.isFile()) {
-            try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    final String trimmed = line.trim();
-                    if (trimmed.startsWith(PREF_OPACITY + "=")) {
-                        final int value = Integer.parseInt(
-                                trimmed.substring((PREF_OPACITY + "=").length()).trim());
-                        return Math.max(MIN_OPACITY_PERCENT, Math.min(MAX_OPACITY_INT, value));
-                    }
-                }
-            } catch (IOException | NumberFormatException e) {
-                Log.w(TAG, "Cannot read " + SETTINGS_FILE, e);
-            }
+        final int fromFile = readOpacity(new File(context.getFilesDir(), SETTINGS_FILE));
+        if (fromFile > 0) {
+            return fromFile;
         }
         return context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
                 .getInt(PREF_OPACITY, DEFAULT_OPACITY);
     }
 
     static void setOpacity(Context context, int percent) {
-        final int clamped = Math.max(MIN_OPACITY_PERCENT, Math.min(MAX_OPACITY_INT, percent));
+        final int clamped = clampOpacity(percent);
+        writeOpacity(new File(context.getFilesDir(), SETTINGS_FILE), clamped);
+        context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+                .edit().putInt(PREF_OPACITY, clamped).apply();
+    }
+
+    static int readOpacity(File file) {
+        if (!file.isFile()) {
+            return -1;
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                final String trimmed = line.trim();
+                if (trimmed.startsWith(PREF_OPACITY + "=")) {
+                    final int value = Integer.parseInt(
+                            trimmed.substring((PREF_OPACITY + "=").length()).trim());
+                    return clampOpacity(value);
+                }
+            }
+        } catch (IOException | NumberFormatException e) {
+            Log.w(TAG, "Cannot read " + SETTINGS_FILE, e);
+        }
+        return -1;
+    }
+
+    static void writeOpacity(File file, int percent) {
+        final int clamped = clampOpacity(percent);
         final byte[] data = (PREF_OPACITY + "=" + clamped + "\n")
                 .getBytes(StandardCharsets.UTF_8);
         try {
-            IoUtils.copyToFileAtomically(
-                    () -> new ByteArrayInputStream(data),
-                    new File(context.getFilesDir(), SETTINGS_FILE));
+            IoUtils.copyToFileAtomically(() -> new ByteArrayInputStream(data), file);
         } catch (IOException e) {
             Log.e(TAG, "Cannot save " + SETTINGS_FILE, e);
         }
-        context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
-                .edit().putInt(PREF_OPACITY, clamped).apply();
+    }
+
+    private static int clampOpacity(int percent) {
+        return Math.max(MIN_OPACITY_PERCENT, Math.min(MAX_OPACITY_INT, percent));
     }
 
     // Layout
@@ -589,6 +604,9 @@ public class PcKeyboardView extends View {
                 if (key != null && !isHeldByPointer(key)) {
                     onKeyUp(key);
                 }
+                if (action == MotionEvent.ACTION_UP) {
+                    performClick();
+                }
                 break;
             }
             case MotionEvent.ACTION_CANCEL:
@@ -599,6 +617,12 @@ public class PcKeyboardView extends View {
         }
         invalidate();
         // Touches on the keyboard never reach the game
+        return true;
+    }
+
+    @Override
+    public boolean performClick() {
+        super.performClick();
         return true;
     }
 

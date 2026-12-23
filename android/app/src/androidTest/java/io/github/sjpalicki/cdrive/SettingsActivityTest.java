@@ -64,6 +64,19 @@ public class SettingsActivityTest {
     }
 
     @Test
+    public void choosingKeyboardOpacitySavesIt() {
+        try (ActivityScenario<SettingsActivity> scenario =
+                     ActivityScenario.launch(SettingsActivity.class)) {
+            onView(withText(R.string.settings_keyboard)).perform(scrollTo(), click());
+            AppState.selectDialogItem("70%");
+            onView(withText(AppState.context().getString(R.string.settings_keyboard_opacity, 70)))
+                    .inRoot(not(isDialog()))
+                    .check(matches(isDisplayed()));
+        }
+        assertEquals(70, PcKeyboardView.opacity(AppState.context()));
+    }
+
+    @Test
     public void aboutDialogShowsNoticeAndLicenseButton() {
         try (ActivityScenario<SettingsActivity> scenario =
                      ActivityScenario.launch(SettingsActivity.class)) {

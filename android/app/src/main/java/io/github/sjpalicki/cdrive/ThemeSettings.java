@@ -4,7 +4,8 @@
 package io.github.sjpalicki.cdrive;
 
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,11 +19,27 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.color.DynamicColors;
 
-// Manages the in-app Light / Dark / Follow system theme preference, Android 15
-// edge-to-edge inset handling, and shared Material dynamic-color context wrapping.
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+// Manages the in-app Light / Dark / Follow system theme preference (persisted
+// to theme.cfg so both the launcher process and the :dosbox process stay in
+// sync), Android 15 edge-to-edge inset handling, and Material context wrapping.
 final class ThemeSettings {
+    private static final String TAG = LogTags.CDRIVE;
+
     private static final String PREFS = "theme_settings";
     private static final String KEY_MODE = "night_mode";
+
+    static final String FILE_NAME = "theme.cfg";
+    private static final String KEY_PREFIX = "mode=";
+    private static final String VALUE_SYSTEM = "system";
+    private static final String VALUE_LIGHT = "light";
+    private static final String VALUE_DARK = "dark";
 
     static final int MODE_SYSTEM = 0;
     static final int MODE_LIGHT = 1;
@@ -31,18 +48,63 @@ final class ThemeSettings {
     private ThemeSettings() {}
 
     static int getMode(Context context) {
-        final SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        final int mode = prefs.getInt(KEY_MODE, MODE_SYSTEM);
-        return (mode == MODE_LIGHT || mode == MODE_DARK) ? mode : MODE_SYSTEM;
+        final File file = new File(context.getFilesDir(), FILE_NAME);
+        final int fromFile = readMode(file);
+        if (fromFile >= 0) {
+            return fromFile;
+        }
+        final int mode = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getInt(KEY_MODE, MODE_SYSTEM);
+        return sanitizeMode(mode);
     }
 
     static void setMode(Context context, int mode) {
-        final int valid = (mode == MODE_LIGHT || mode == MODE_DARK) ? mode : MODE_SYSTEM;
+        final int valid = sanitizeMode(mode);
+        writeMode(new File(context.getFilesDir(), FILE_NAME), valid);
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putInt(KEY_MODE, valid)
                 .apply();
         applyMode(valid);
+    }
+
+    static int readMode(File file) {
+        if (!file.isFile()) {
+            return -1;
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                final String trimmed = line.trim();
+                if (trimmed.startsWith(KEY_PREFIX)) {
+                    final String value = trimmed.substring(KEY_PREFIX.length()).trim();
+                    if (VALUE_LIGHT.equals(value)) {
+                        return MODE_LIGHT;
+                    }
+                    if (VALUE_DARK.equals(value)) {
+                        return MODE_DARK;
+                    }
+                    if (VALUE_SYSTEM.equals(value)) {
+                        return MODE_SYSTEM;
+                    }
+                }
+            }
+        } catch (IOException e) {
+            Log.w(TAG, "Cannot read " + FILE_NAME, e);
+        }
+        return -1;
+    }
+
+    static void writeMode(File file, int mode) {
+        final int valid = sanitizeMode(mode);
+        final String value = (valid == MODE_LIGHT) ? VALUE_LIGHT
+                : (valid == MODE_DARK) ? VALUE_DARK : VALUE_SYSTEM;
+        final byte[] data = (KEY_PREFIX + value + "\n").getBytes(StandardCharsets.UTF_8);
+        try {
+            IoUtils.copyToFileAtomically(() -> new ByteArrayInputStream(data), file);
+        } catch (IOException e) {
+            Log.e(TAG, "Cannot save " + FILE_NAME, e);
+        }
     }
 
     static void apply(Context context) {
@@ -69,11 +131,23 @@ final class ThemeSettings {
         return R.string.theme_system;
     }
 
-    // Wraps a non-Material context (like SDLActivity) with the app's Material 3
-    // theme and Dynamic Colors so dialogs and overlays match the launcher.
+    // Wraps a non-Material context (like SDLActivity in :dosbox) with the app's
+    // Material 3 theme, explicit Light/Dark override, and Dynamic Colors so
+    // in-game dialogs and overlays match the launcher.
     static Context wrapMaterialContext(Context context) {
+        final int mode = getMode(context);
+        Context base = context;
+        if (mode == MODE_LIGHT || mode == MODE_DARK) {
+            final Configuration config = new Configuration(
+                    context.getResources().getConfiguration());
+            final int nightFlag = (mode == MODE_DARK)
+                    ? Configuration.UI_MODE_NIGHT_YES
+                    : Configuration.UI_MODE_NIGHT_NO;
+            config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | nightFlag;
+            base = context.createConfigurationContext(config);
+        }
         return DynamicColors.wrapContextIfAvailable(
-                new ContextThemeWrapper(context, R.style.LauncherTheme));
+                new ContextThemeWrapper(base, R.style.LauncherTheme));
     }
 
     // Enables edge-to-edge on Android 15+ and pads the top bar, scrolling content,
@@ -128,6 +202,10 @@ final class ThemeSettings {
                 return windowInsets;
             });
         }
+    }
+
+    private static int sanitizeMode(int mode) {
+        return (mode == MODE_LIGHT || mode == MODE_DARK) ? mode : MODE_SYSTEM;
     }
 
     private static void applyMode(int mode) {

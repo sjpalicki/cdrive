@@ -19,15 +19,17 @@ Android 10 or later.
 
 - **Application library:** add each DOS game or program with a name, its
   folder (mounted as drive C:), an icon (the first `.ico` file in the folder
-  by default), an optional per-application controller profile, and any number
-  of config files loaded in the order you arrange them. Navigate and launch
-  directly with a controller (`Y` to add, `X` to edit, `Start` for Settings).
+  by default, or a 3.5" floppy badge if none is chosen), an optional
+  per-application controller profile, and any number of config files loaded in
+  the order you arrange them. Navigate and launch directly with a controller
+  (`Y` to add, `X` to edit, `Start` for Settings).
 - **Storage that works with Google Play's rules:** you pick one CDrive folder,
-  and the app creates `Config/` (settings, MT-32 ROMs, SoundFonts, shaders),
-  `Applications/` (your games and programs), and `Captures/` (screenshots and
-  recordings) inside it. Applications can also live in other folders. No "All
-  files access" permission is needed. Delete `Config/dosbox-staging.conf` to
-  get a fresh one with the default settings the next time the emulator starts.
+  and the app creates `Config/` (settings, MT-32 and Sound Canvas ROMs,
+  SoundFonts, plugins, shaders), `Applications/` (your games and programs),
+  and `Captures/` (screenshots and recordings) inside it. Applications can
+  also live in other folders. No "All files access" permission is needed.
+  Delete `Config/dosbox-staging.conf` to get a fresh one with the default
+  settings the next time the emulator starts.
 - **Controller bindings & per-application profiles:** bind every button to a
   key or mouse button (or use "Press a button" detection), and bind the d-pad
   and sticks to mouse movement, arrow keys, or W A S D with an adjustable

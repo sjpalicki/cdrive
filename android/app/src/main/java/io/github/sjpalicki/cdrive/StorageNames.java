@@ -11,7 +11,7 @@ import android.provider.DocumentsContract;
 // Framework.
 //
 // The external storage provider (internal storage and SD cards) uses document
-// IDs like "primary:DOSBox/Applications", made of a volume, a colon and the
+// IDs like "primary:CDrive/Applications", made of a volume, a colon and the
 // path on the volume.
 public final class StorageNames {
     public static final String EXTERNAL_STORAGE_AUTHORITY =
@@ -31,8 +31,8 @@ public final class StorageNames {
         return uri != null && EXTERNAL_STORAGE_AUTHORITY.equals(uri.getAuthority());
     }
 
-    // "primary:DOSBox/Applications/DOOM" is shown as
-    // "Internal storage/DOSBox/Applications/DOOM"
+    // "primary:CDrive/Applications/DOOM" is shown as
+    // "Internal storage/CDrive/Applications/DOOM"
     public static String describeTree(Context context, Uri treeUri) {
         return describeDocumentId(context, DocumentsContract.getTreeDocumentId(treeUri));
     }
@@ -66,9 +66,9 @@ public final class StorageNames {
     }
 
     // The document ID of a file or folder inside the given folder, for
-    // example "primary:DOSBox" and "Applications" give
-    // "primary:DOSBox/Applications", and "primary:" and "DOSBox" give
-    // "primary:DOSBox"
+    // example "primary:CDrive" and "Applications" give
+    // "primary:CDrive/Applications", and "primary:" and "CDrive" give
+    // "primary:CDrive"
     static String childDocumentId(String parentId, String relativePath) {
         if (relativePath.isEmpty()) {
             return parentId;

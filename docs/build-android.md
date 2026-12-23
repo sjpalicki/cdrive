@@ -63,10 +63,11 @@ release tag (see `.github/workflows/android.yml`):
   ```
 
 - Unit tests (`android/app/src/test`) run on the JVM and need no device,
-  NDK or vcpkg checkout. They cover controller bindings and per-game
+  NDK or vcpkg checkout. They cover controller bindings and per-application
   profiles, Storage Access Framework path handling, ConfigSync, `.ico`
-  decoding, DOSBox's command line, library entries, and Java-to-C++
-  protocol parity against `controller.cpp`, `android.cpp`, and `saf_fs.cpp`.
+  decoding, cross-process settings persistence (`theme.cfg`, `keyboard.cfg`),
+  DOSBox's command line, library entries, and Java-to-C++ protocol parity
+  against `controller.cpp`, `android.cpp`, and `saf_fs.cpp`.
 
   ``` shell
   ./gradlew testReleaseUnitTest
@@ -85,11 +86,11 @@ release tag (see `.github/workflows/android.yml`):
 
 - Instrumented tests (`android/app/src/androidTest`) run on a device or an
   emulator. They exercise the launcher library/editor flows, settings
-  (touch mode, theme, About), controller bindings/d-pad/reset, native
-  library loading, and an end-to-end `:dosbox` launch (`DosboxLaunchTest`
-  with `-c exit` verifying primary config creation, `Nuked-SC55.clap`
-  linking, and shutdown cleanup). They run against the release build, so
-  the native code is built only once.
+  (touch mode, keyboard opacity, theme, About), controller bindings/d-pad/reset
+  and per-application profile subtitles, native library loading, and an
+  end-to-end `:dosbox` launch (`DosboxLaunchTest` verifying primary config
+  creation, `Nuked-SC55.clap` linking, and shutdown cleanup). They run
+  against the release build, so the native code is built only once.
 
   ``` shell
   ./gradlew assembleRelease assembleReleaseAndroidTest
@@ -99,7 +100,9 @@ release tag (see `.github/workflows/android.yml`):
   ```
 
   The app is arm64-only; in CI, the tests run in parallel on Android 11
-  (API 30) and Android 15 (API 35) x86_64 emulators through ARM translation.
+  (API 30) and Android 15 (API 35) x86_64 emulators through ARM translation
+  (`DosboxLaunchTest` runs full `-c exit` on API 35 and real ARM64 devices,
+  and `--version` on Android 11's older x86_64 ARM translator).
 
 ## How the app works
 
@@ -114,13 +117,22 @@ release tag (see `.github/workflows/android.yml`):
   storage permission. DOSBox sees a picked folder as a virtual path
   (`/saf/0`); `src/platform/android/saf_fs.cpp` wraps the C library's file
   functions at link time and sends calls on these paths to `SafBridge.java`.
+- Auto Backup rules (`res/xml/data_extraction_rules.xml` and `backup_rules.xml`)
+  exclude device-specific SAF URI preferences and regenerated private
+  directories while keeping portable settings.
 - DOSBox reads its config from the app's private storage. The launcher copies
   changes between it and the `Config` folder before DOSBox starts and when the
   launcher is shown again.
 - The main screen lists your applications. Each has a name, a folder (mounted
   as drive C:), an optional icon (the first `.ico` file in the folder by
-  default), an optional per-application controller profile, and config files
-  loaded in the order you arrange them.
+  default, or a 3.5" floppy badge), an optional per-application controller
+  profile, and config files loaded in the order you arrange them. Handheld
+  controllers can navigate the list directly (`Y` adds a new application, `X`
+  edits the focused entry, and `Start` opens Settings).
+- The launcher, settings, and controller screens support Android 15
+  edge-to-edge insets, Material You Dynamic Colors (with a DOS cobalt and
+  amber fallback palette), and Follow system / Light / Dark themes stored in
+  `theme.cfg` so both the launcher and `:dosbox` processes stay in sync.
 - The bundled resources are copied to the app's private storage when the app is
   first started or updated.
 - The back button, or Select and Start pressed together on a controller, opens

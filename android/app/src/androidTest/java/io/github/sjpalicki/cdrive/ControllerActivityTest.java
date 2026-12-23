@@ -17,6 +17,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Intent;
+
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -122,5 +124,18 @@ public class ControllerActivityTest {
         assertEquals(ControllerBindings.defaults().get(
                              ControllerBindings.PLAYER1, ControllerBindings.INPUTS[0]),
                      restored.get(ControllerBindings.PLAYER1, ControllerBindings.INPUTS[0]));
+    }
+
+    @Test
+    public void profileIntentShowsProfileSubtitle() {
+        final Intent intent = new Intent(AppState.context(), ControllerActivity.class)
+                .putExtra(ControllerActivity.EXTRA_PROFILE_URI,
+                          "content://com.android.externalstorage.documents/document/primary%3ACDrive%2FConfig%2Fdoom.cfg")
+                .putExtra(ControllerActivity.EXTRA_PROFILE_NAME, "DOOM");
+        try (ActivityScenario<ControllerActivity> scenario = ActivityScenario.launch(intent)) {
+            final String expectedSubtitle = AppState.context()
+                    .getString(R.string.controller_profile_subtitle, "DOOM");
+            onView(withText(expectedSubtitle)).check(matches(isDisplayed()));
+        }
     }
 }
