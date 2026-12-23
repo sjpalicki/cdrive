@@ -92,8 +92,6 @@ android {
     buildTypes {
         release {
             signingConfig = releaseKeystore ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
@@ -151,7 +149,6 @@ tasks.named('preBuild') {
 if (!hasNativeToolchain) {
     final Set<String> nativePackagingTasks = [
         'assembleDebug', 'assembleRelease',
-        'bundleDebug', 'bundleRelease',
         'packageDebug', 'packageRelease',
         'installDebug', 'installRelease',
         'mergeDebugNativeLibs', 'mergeReleaseNativeLibs',

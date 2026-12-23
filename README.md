@@ -23,7 +23,7 @@ Android 10 or later.
   per-application controller profile, and any number of config files loaded in
   the order you arrange them. Navigate and launch directly with a controller
   (`Y` to add, `X` to edit, `Start` for Settings).
-- **Storage that works with Google Play's rules:** you pick one CDrive folder,
+- **Folder-scoped storage:** you pick one CDrive folder,
   and the app creates `Config/` (settings, MT-32 and Sound Canvas ROMs,
   SoundFonts, plugins, shaders), `Applications/` (your games and programs),
   and `Captures/` (screenshots and recordings) inside it. Applications can
