@@ -38,6 +38,9 @@
 #include "misc/notifications.h"
 #include "misc/support.h"
 #include "misc/video.h"
+#if defined(__ANDROID__)
+#include "platform/android/android.h"
+#endif
 #include "utils/checks.h"
 #include "utils/env_utils.h"
 #include "utils/math_utils.h"
@@ -641,6 +644,12 @@ static void notify_new_mouse_screen_params()
 	params.y_abs = abs_y;
 
 	params.is_fullscreen = sdl.is_fullscreen;
+#if defined(__ANDROID__)
+	// Android always runs fullscreen, but the touchpad emulation needs the
+	// seamless mode of windowed operation; capturing the mouse (relative
+	// mode) would drop its absolute positions
+	params.is_fullscreen = false;
+#endif
 
 	// We only need the number of displays
 	int num_displays = 0;
@@ -834,6 +843,10 @@ static void enter_fullscreen()
 static void exit_fullscreen()
 {
 	assert(sdl.window);
+
+#if defined(__ANDROID__)
+	return;
+#endif
 
 	sdl.is_fullscreen = false;
 
@@ -1781,6 +1794,13 @@ static void configure_fullscreen_mode()
 	sdl.is_fullscreen = control->arguments.fullscreen ||
 	                    section->GetBool("fullscreen");
 
+#if defined(__ANDROID__)
+	// Windowed mode would leave the system bars over the emulator
+	sdl.is_fullscreen   = true;
+	sdl.fullscreen.mode = FullscreenMode::Standard;
+	return;
+#endif
+
 	const auto fullscreen_mode_pref = section->GetString("fullscreen_mode");
 
 	if (fullscreen_mode_pref == "standard") {
@@ -2658,6 +2678,11 @@ bool GFX_PollAndHandleEvents()
 				qe.text = event.text.text;
 			}
 			debugger_event_queue.push(std::move(qe));
+			continue;
+		}
+#endif
+#if defined(__ANDROID__)
+		if (Android::HandleEvent(event)) {
 			continue;
 		}
 #endif

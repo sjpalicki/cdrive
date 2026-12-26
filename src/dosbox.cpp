@@ -22,6 +22,7 @@
 #include <windows.h>
 #endif
 
+#include "build_git_hash.h"
 #include "audio/disk_noise.h"
 #include "audio/mixer.h"
 #include "capture/capture.h"

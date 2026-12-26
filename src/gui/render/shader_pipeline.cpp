@@ -389,7 +389,11 @@ GLuint ShaderPipeline::CreateTexture(const DosBox::Rect& size,
 	             static_cast<GLsizei>(size.w), // width
 	             static_cast<GLsizei>(size.h), // height
 	             0,                            // border (must be always 0)
+#if defined(__ANDROID__)
+	             GL_RGBA, // OpenGL ES has no BGRA
+#else
 	             GL_BGRA,                      // pixel data format
+#endif
 	             pixel_data_type,
 	             nullptr // pointer to image data
 	);

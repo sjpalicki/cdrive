@@ -1,171 +1,110 @@
-# DOSBox Staging
+<p align="center">
+  <img src="docs/assets/cdrive-icon.svg" alt="CDrive logo" width="96" height="96">
+</p>
 
-![GPL-2.0-or-later][gpl-badge]
-[![Chat][discord-badge]][discord]
+# CDrive: DOS Emulator for Android
 
-**DOSBox Staging** is a modern continuation of DOSBox with advanced features and current development practices.
+![GPL-3.0-or-later][gpl-badge]
+[![Android build status][build-android-badge]][build-android-ci]
 
-It is a (mostly) drop-in replacement for older DOSBox versions—your existing configurations will continue to work, and you will have access to many advanced features.
+**CDrive** is a DOS emulator for Android, built on
+[DOSBox Staging](https://github.com/dosbox-staging/dosbox-staging), a modern
+continuation of DOSBox. It is not made or endorsed by the DOSBox Staging team.
 
-For a detailed description of the project's scope please refer to the [About](https://www.dosbox-staging.org/about/) page on our website.
+CDrive is built for handheld gaming devices with a built-in controller,
+such as the AYN Odin 2 Portal, and works on any 64-bit ARM device running
+Android 10 or later.
 
-## Donations
+## Features
 
-If you enjoy using DOSBox Staging, please [consider a
-donation](https://www.dosbox-staging.org/get-involved/#make-a-donation) to the
-project.
+- **Application library:** add each DOS game or program with a name, its
+  folder (mounted as drive C:), an icon (the first `.ico` file in the folder
+  by default, or a 3.5" floppy badge if none is chosen), an optional
+  per-application controller profile, and any number of config files loaded in
+  the order you arrange them. Navigate and launch directly with a controller
+  (`Y` to add, `X` to edit, `Start` for Settings).
+- **Folder-scoped storage:** you pick one CDrive folder,
+  and the app creates `Config/` (settings, MT-32 and Sound Canvas ROMs,
+  SoundFonts, plugins, shaders), `Applications/` (your games and programs),
+  and `Captures/` (screenshots and recordings) inside it. Applications can
+  also live in other folders. No "All files access" permission is needed.
+  Delete `Config/dosbox-staging.conf` to get a fresh one with the default
+  settings the next time the emulator starts.
+- **Controller bindings & per-application profiles:** bind every button to a
+  key or mouse button (or use "Press a button" detection), and bind the d-pad
+  and sticks to mouse movement, arrow keys, or W A S D with an adjustable
+  stick mouse speed. The d-pad's directions can also be bound one by one, and
+  each trigger can repeat its key faster the further it's pressed. A second
+  controller gets its own player 2 bindings for two-player games that share
+  the keyboard. Save and load profiles in `Config/`, assign a custom profile
+  per application, or switch live between Bindings and DOS Joystick 1 & 2.
+- **Touchpad:** the touchscreen works like a laptop touchpad. Tap to
+  left-click, hold one finger and tap another to right-click, tap then touch
+  again to drag, and tap with three fingers for the on-screen keyboard. In
+  tablet mode the cursor jumps to your finger instead, so a tap clicks where
+  it lands.
+- **Stylus:** a stylus points directly; the tip is the left mouse button,
+  the side button the right one, and hovering moves the cursor.
+- **On-screen PC keyboard:** a full keyboard laid out like the Windows
+  on-screen keyboard, with function keys, Ctrl, Alt, the navigation keys and
+  arrows, and an optional numeric keypad. Shift, Ctrl and Alt stay down until
+  the next key. It floats over the game at the bottom or the top of the
+  screen, with adjustable opacity.
+- **Keyboard and mouse:** a real keyboard and mouse work as usual.
+- **In-game menu:** press Back, or Select and Start together, to toggle the
+  on-screen keyboard, pause or resume live, take a screenshot into `Captures/`,
+  switch touchpad/tablet mode, adjust keyboard opacity, open controller
+  settings (when a controller is connected), open the key mapper, return to
+  the library, or quit the app.
+- **Shaders:** the OpenGL renderer runs on OpenGL ES 3.2, so the CRT and
+  scaler shaders work as on the desktop.
+- **Roland SC-55:** the Nuked SC-55 plugin is built in; add your ROMs to
+  `Config/soundcanvas-roms`.
+- **Material 3 design:** edge-to-edge layout, Material You Dynamic Colors on
+  Android 12+ (with a DOS cobalt & amber fallback palette), and Follow system,
+  Light, and Dark themes.
 
-If you want to help but can't afford a donation, check out the [Get
-involved](https://www.dosbox-staging.org/get-involved/) page of our website
-for other ways to contribute.
+## Download
 
+Signed APKs are on the [Releases][releases] page. Every push to `main`
+also builds an APK, which you can download from the
+[Android builds][build-android-ci] workflow runs.
 
-## Project website
+## Building
 
-https://www.dosbox-staging.org/
+See [docs/build-android.md](docs/build-android.md) for how to build the APK
+and how releases are made.
 
-First-time users and people migrating from other DOSBox variants should start by reading the [Getting started guide](https://www.dosbox-staging.org/getting-started/).
+## Branches
 
-## Build status
+- `main`: the primary branch of CDrive (changes are merged via pull requests)
+- `upstream`: an unchanged mirror of upstream DOSBox Staging
 
-[![Windows build status][build-windows-badge]][build-windows-ci]
-[![macOS build status][build-macos-badge]][build-macos-ci]
-[![Linux build status][build-linux-badge]][build-linux-ci]
+New upstream releases are merged into CDrive as they come out.
 
-## Stable release builds
+## Limitations
 
-Regular users should use our stable release builds available on our project website:
+- Only 64-bit ARM (`arm64-v8a`) is built.
+- DOS file attributes (e.g. set with `ATTRIB`) on files in your folders are
+  kept only until the emulator quits.
+- External MIDI devices, windowed mode, physical CD drives, multiple mice and
+  the debugger are not supported.
 
-- [Windows](https://www.dosbox-staging.org/download/windows/)
-- [macOS](https://www.dosbox-staging.org/download/macos/)
-- [Linux](https://www.dosbox-staging.org/download/linux/)
+## License and credits
 
+CDrive is free software under the
+[GNU General Public License, version 3 or later](LICENSE). It is built on
+DOSBox Staging, which is free software under version 2 or later of the same
+license. All emulation is the work of the
+[DOSBox Staging team and contributors](https://github.com/dosbox-staging/dosbox-staging/graphs/contributors).
+For documentation on DOSBox Staging itself, see the
+[project website](https://www.dosbox-staging.org/) and its
+[Getting started guide](https://www.dosbox-staging.org/getting-started/).
 
-## Development builds
+If you enjoy DOSBox Staging, please consider
+[donating to the project](https://www.dosbox-staging.org/get-involved/#make-a-donation).
 
-Development builds are automatically created on every commit merged to the `main` branch. You need to be logged in to GitHub to download the development builds.
-
-[Development builds]
-
-## Key features for developers
-
-| **Feature**                | **Status**                          |
-| -------------------------- | -------------------------------     |
-| **Version control**        | Git                                 |
-| **Language**               | C++23                               |
-| **Logging**                | Loguru for C++<sup>[3]</sup>        |
-| **Build system**           | CMake + Ninja or Visual Studio 2022 |
-| **Dependency manager**     | vcpkg                               |
-| **CI**                     | Yes                                 |
-| **Static analysis**        | Yes<sup>[1],[2]</sup>               |
-| **Dynamic analysis**       | Yes                                 |
-| **clang-format**           | Yes                                 |
-| **[Development builds]**   | Yes                                 |
-| **Unit tests**             | Yes<sup>[4]</sup>                   |
-
-[1]: https://github.com/dosbox-staging/dosbox-staging/actions/workflows/clang-analysis.yml
-[2]: https://github.com/dosbox-staging/dosbox-staging/actions/workflows/pvs-studio.yml
-[3]: https://github.com/emilk/loguru
-[4]: https://github.com/dosbox-staging/dosbox-staging/tree/main/tests
-[Development builds]: https://www.dosbox-staging.org/download/development-builds/
-
-## Source code analysis tools
-
-- [PVS-Studio](https://pvs-studio.com/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) — C++ static analyser
-- [Pylint](https://pypi.org/project/pylint/) — Python static analyser
-- [markdownlint](https://github.com/DavidAnson/markdownlint) — style checker and linter for Markdown
-- [ShellCheck](https://www.shellcheck.net/) — shell script analysis tool
-
-## Dependencies
-
-DOSBox Staging has the following library dependencies:
-
-| Dependency                                                | Provides feature                                | vcpkg package name | vcpkg version     | Optional?           |
-| --------------------------------------------------------- | ----------------------------------------------- | ------------------ | ----------------- | ------------------- |
-| [Asio](https://think-async.com/Asio/)                     | Network API for emulated serial and IPX         | asio               | 1.38.2            | **no** :red_circle: |
-| [FluidSynth](https://www.fluidsynth.org/)                 | General MIDI playback                           | fluidsynth         | 2.5.7             | **no** :red_circle: |
-| [GoogleTest](https://github.com/google/googletest)        | Unit testing (development)                      | gtest              | 1.18.0            | yes :green_circle:  |
-| [IIR](https://github.com/berndporr/iir1)                  | Audio filtering                                 | iir1               | 1.11.1            | **no** :red_circle: |
-| [libmt32emu](https://github.com/munt/munt)                | Roland MT-32 and CM-32L emulation               | libmt32emu         | 2.8.6             | yes :green_circle:  |
-| [libpng](http://www.libpng.org/pub/png/libpng.html)       | PNG encoding of screen captures                 | libpng             | 1.6.59#1          | **no** :red_circle: |
-| [libslirp](https://gitlab.freedesktop.org/slirp/libslirp) | General purpose TCP-IP emulator                 | libslirp           | 4.9.1             | yes :green_circle:  |
-| [Opus File](https://opus-codec.org/)                      | CD Audio playback for Opus-encoded audio tracks | opusfile           | 0.12+20221121#1   | **no** :red_circle: |
-| [SDL 3](https://github.com/libsdl-org/SDL)                | OS-agnostic API for video, audio, and eventing  | sdl3               | 3.4.22            | **no** :red_circle: |
-| [SDL_image 3](https://github.com/libsdl-org/SDL_image)    | Image decoding for many popular formats         | sdl3-image         | 3.4.10            | **no** :red_circle: |
-| [SpeexDSP](https://github.com/xiph/speexdsp)              | Audio resampling                                | speexdsp           | 1.2.1#1           | **no** :red_circle: |
-| [zlib-ng](https://github.com/zlib-ng/zlib-ng)             | ZMBV video capture                              | zlib-ng            | 2.3.3             | yes¹ :green_circle: |
-
-_¹ You can use plain old zlib instead._
-
-
-### Dynamically loaded dependencies
-
-**Slirp** is built separately as a dynamic library (via
-vcpkg) and is loaded on-demand at runtime if available. Please refer to the
-[dosbox-staging-ext](https://github.com/dosbox-staging/dosbox-staging-ext)
-project for further details. To check the version of this dependency 
-included in our stable and dev build packages, check out the comments of the
-[releases packages](https://github.com/dosbox-staging/dosbox-staging-ext/releases) of
-the [dosbox-staging-ext](https://github.com/dosbox-staging/dosbox-staging-ext)
-project.
-
-For information on the optional **Nuked SC-55 CLAP** audio plugin, check out
-the [plugin's GitHub repository](https://github.com/johnnovak/Nuked-SC55-CLAP/) (note Nuked SC-55
-CLAP is _not_ a DOSBox Staging project).
-
-
-## Build instructions
-
-Please refer to the platform specific build instructions:
-
-- [Windows](docs/build-windows.md)
-- [macOS](docs/build-macos.md)
-- [Linux](docs/build-linux.md)
-
-For building versions prior to 0.83.0 (e.g. when bisecting), see the
-[legacy Meson build guide](docs/build-meson.md).
-
-
-## Website & documentation
-
-Please refer to the [documentation guide](DOCUMENTATION.md) before making
-changes to the website or the documentation.
-
-
-## Imported branches, community patches, old forks
-
-Upstream commits are imported to this repo in a timely manner,
-see branch [`svn/trunk`].
-
-- [`svn/*`] - branches from SVN
-- [`forks/*`] - code for various abandoned DOSBox forks
-- [`vogons/*`] - community patches posted on the Vogons forum
-
-Git tags matching pattern `svn/*` are pointing to the commits referenced by SVN
-"tag" paths at the time of creation.
-
-Additionally, we attach some optional metadata to the commits in the form of
-[Git notes][git-notes]. To fetch them, run:
-
-``` shell
-git fetch origin "refs/notes/*:refs/notes/*"
-```
-
-[`svn/*`]:     https://github.com/dosbox-staging/dosbox-staging/branches/all?utf8=%E2%9C%93&query=svn%2F
-[`svn/trunk`]: https://github.com/dosbox-staging/dosbox-staging/tree/svn/trunk
-[`vogons/*`]:  https://github.com/dosbox-staging/dosbox-staging/branches/all?utf8=%E2%9C%93&query=vogons%2F
-[`forks/*`]:   https://github.com/dosbox-staging/dosbox-staging/branches/all?utf8=%E2%9C%93&query=forks%2F
-[git-notes]:   https://git-scm.com/docs/git-notes
-
-[gpl-badge]:     https://img.shields.io/badge/license-GPL--2.0--or--later-blue
-[discord-badge]: https://img.shields.io/discord/514567252864008206?color=%237289da&logo=discord&logoColor=white&label=discord
-[discord]:       https://discord.gg/WwAg3Xf
-
-[build-windows-badge]: https://img.shields.io/github/actions/workflow/status/dosbox-staging/dosbox-staging/windows.yml?label=Windows%20%28x86_64%29
-[build-windows-ci]:    https://github.com/dosbox-staging/dosbox-staging/actions/workflows/windows.yml?query=branch%3Amain
-
-[build-macos-badge]: https://img.shields.io/github/actions/workflow/status/dosbox-staging/dosbox-staging/macos.yml?label=macOS%20%28x86_64%2C%20arm64%29
-[build-macos-ci]:    https://github.com/dosbox-staging/dosbox-staging/actions/workflows/macos.yml?query=branch%3Amain
-
-[build-linux-badge]: https://img.shields.io/github/actions/workflow/status/dosbox-staging/dosbox-staging/linux.yml?label=Linux%20%28x86_64%29
-[build-linux-ci]:    https://github.com/dosbox-staging/dosbox-staging/actions/workflows/linux.yml?query=branch%3Amain
+[gpl-badge]: https://img.shields.io/badge/license-GPL--3.0--or--later-blue
+[releases]: https://github.com/sjpalicki/cdrive/releases
+[build-android-badge]: https://img.shields.io/github/actions/workflow/status/sjpalicki/cdrive/android.yml?branch=main&label=Android%20%28arm64%29
+[build-android-ci]: https://github.com/sjpalicki/cdrive/actions/workflows/android.yml?query=branch%3Amain

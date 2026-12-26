@@ -420,7 +420,7 @@ mat4x4 get_hfilter_profile()
     float bf = 0.0;
     float cf = 0.0;
 
-    if (HFILTER_PROFILE == 1) {
+    if (HFILTER_PROFILE == 1.0) {
         bf = 0.0;
         cf = 0.5;
     }

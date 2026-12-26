@@ -536,15 +536,20 @@ static void handle_capture_midi_event(bool pressed)
 	}
 }
 
+void CAPTURE_TakeScreenshot()
+{
+	if (image_capturer) {
+		image_capturer->RequestGroupedCapture();
+	}
+}
+
 static void handle_capture_grouped_screenshot_event(const bool pressed)
 {
 	// Ignore key-release events
 	if (!pressed) {
 		return;
 	}
-	if (image_capturer) {
-		image_capturer->RequestGroupedCapture();
-	}
+	CAPTURE_TakeScreenshot();
 }
 
 static void handle_capture_single_raw_screenshot_event(const bool pressed)

@@ -629,7 +629,7 @@ static void set_joystick_led(SDL_Joystick* joystick, const Rgb888& color)
 
 class CStickBindGroup : public CBindGroup {
 public:
-	CStickBindGroup([[maybe_unused]] int _stick_index, uint8_t _emustick, bool _dummy = false)
+	CStickBindGroup(int _stick_index, uint8_t _emustick, bool _dummy = false)
 	        : CBindGroup(),
 	          emustick(_emustick), // the number of the emulated device
 	          is_dummy(_dummy)
@@ -655,7 +655,9 @@ public:
 		        std::unique_ptr<SDL_JoystickID[], decltype(&SDL_free)>(
 		                SDL_GetJoysticks(&num_joysticks), SDL_free);
 
-		sdl_joystick = SDL_OpenJoystick(joysticks[0]);
+		sdl_joystick = (joysticks && _stick_index < num_joysticks)
+		                     ? SDL_OpenJoystick(joysticks[_stick_index])
+		                     : nullptr;
 		stick_id     = SDL_GetJoystickID(sdl_joystick);
 
 		set_joystick_led(sdl_joystick, on_color);

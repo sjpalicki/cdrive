@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 10-11 Auto Backup rules excluding device-specific SAF content URIs
+     and regenerated private directories while keeping portable preferences. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="dosbox_folder.xml" />
+    <exclude domain="sharedpref" path="library.xml" />
+    <exclude domain="sharedpref" path="config_sync.xml" />
+    <exclude domain="sharedpref" path="launcher.xml" />
+    <exclude domain="file" path="active_controller.cfg" />
+    <exclude domain="file" path="config/" />
+    <exclude domain="file" path="data/" />
+</full-backup-content>

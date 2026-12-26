@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-tone monochrome layer for Android 13+ themed icons: hollow CRT
+     bezel outline + pixel "C:\>" prompt + block cursor so nothing merges into
+     a solid rectangle when tinted. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Hollow CRT bezel outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,31.5h36a8.5,8.5 0 0,1 8.5,8.5v28a8.5,8.5 0 0,1 -8.5,8.5h-36a8.5,8.5 0 0,1 -8.5,-8.5v-28a8.5,8.5 0 0,1 8.5,-8.5z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.6" />
+
+    <!-- Pixel "C:\>" prompt + block cursor -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36.0,46.3h5.7v2.2h-5.7z
+                          M34.1,48.5h1.9v11.0h-1.9z
+                          M41.7,48.5h1.9v2.2h-1.9z
+                          M41.7,57.3h1.9v2.2h-1.9z
+                          M36.0,59.5h5.7v2.2h-5.7z
+                          M45.5,49.6h2.2v2.4h-2.2z
+                          M45.5,56.2h2.2v2.4h-2.2z
+                          M49.6,46.3h2.1v2.6h-2.1z
+                          M50.7,48.9h2.1v2.6h-2.1z
+                          M51.8,51.5h2.1v2.6h-2.1z
+                          M52.9,54.1h2.1v2.6h-2.1z
+                          M54.0,56.7h2.1v2.6h-2.1z
+                          M55.1,59.3h2.1v2.4h-2.1z
+                          M58.9,46.3h2.1v2.2h-2.1z
+                          M60.8,48.5h2.1v2.2h-2.1z
+                          M62.7,50.7h2.1v2.2h-2.1z
+                          M64.4,52.9h2.1v2.2h-2.1z
+                          M62.7,55.1h2.1v2.2h-2.1z
+                          M60.8,57.3h2.1v2.2h-2.1z
+                          M58.9,59.5h2.1v2.2h-2.1z
+                          M68.6,46.3h5.6v15.4h-5.6z" />
+</vector>

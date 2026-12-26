@@ -29,6 +29,15 @@
 
 CHECK_NARROWING();
 
+// Format and type of the emulator's frames as uploaded to the input texture
+#if defined(__ANDROID__)
+constexpr GLenum UploadPixelFormat = GL_RGBA; // red and blue swizzled back
+constexpr GLenum UploadPixelType   = GL_UNSIGNED_BYTE;
+#else
+constexpr GLenum UploadPixelFormat = GL_BGRA;
+constexpr GLenum UploadPixelType   = GL_UNSIGNED_INT_8_8_8_8_REV;
+#endif
+
 // #define DEBUG_OPENGL
 // #define USE_DEBUG_CONTEXT
 
@@ -76,7 +85,13 @@ SDL_Window* OpenGlRenderer::CreateSdlWindow(const int x, const int y,
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-#ifdef USE_DEBUG_CONTEXT
+#if defined(__ANDROID__)
+	// OpenGL ES 3.2 provides everything the renderer and the (translated)
+	// shaders need; see `Shader::BuildShader()`
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+#elif defined(USE_DEBUG_CONTEXT)
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
 
 	// Request an OpenGL 4.3 core profile context (debug output became a
@@ -88,9 +103,8 @@ SDL_Window* OpenGlRenderer::CreateSdlWindow(const int x, const int y,
 	// Request an OpenGL 3.3 core profile context
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-#endif
-
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+#endif
 
 	// Request an OpenGL-ready window
 	SDL_WindowFlags flags = sdl_window_flags;
@@ -148,6 +162,28 @@ bool OpenGlRenderer::InitRenderer()
 	}
 
 	gladLoadGL((GLADloadfunc)SDL_GL_GetProcAddress);
+
+#if defined(__ANDROID__)
+	// The loader only loads the functions of the desktop OpenGL version
+	// matching the ES version number (3.2); the sampler objects are part
+	// of desktop OpenGL 3.3 but of OpenGL ES 3.0
+	glad_glGenSamplers = reinterpret_cast<PFNGLGENSAMPLERSPROC>(
+	        SDL_GL_GetProcAddress("glGenSamplers"));
+	glad_glDeleteSamplers = reinterpret_cast<PFNGLDELETESAMPLERSPROC>(
+	        SDL_GL_GetProcAddress("glDeleteSamplers"));
+	glad_glBindSampler = reinterpret_cast<PFNGLBINDSAMPLERPROC>(
+	        SDL_GL_GetProcAddress("glBindSampler"));
+	glad_glSamplerParameteri = reinterpret_cast<PFNGLSAMPLERPARAMETERIPROC>(
+	        SDL_GL_GetProcAddress("glSamplerParameteri"));
+
+	if (!glad_glGenSamplers || !glad_glDeleteSamplers || !glad_glBindSampler ||
+	    !glad_glSamplerParameteri) {
+		LOG_ERR("OPENGL: Missing required OpenGL ES sampler functions");
+		SDL_GL_DestroyContext(context);
+		context = {};
+		return false;
+	}
+#endif
 
 #ifdef USE_DEBUG_CONTEXT
 	GLint flags;
@@ -391,6 +427,13 @@ void OpenGlRenderer::RecreateInputTexture()
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
+#if defined(__ANDROID__)
+	// OpenGL ES can't upload BGRA data, so the frame is uploaded as RGBA and
+	// the red and blue channels are swapped back when sampling
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED);
+#endif
+
 	// Just create the texture; we'll copy the image data later with
 	// `glTexSubImage2D()`
 	//
@@ -400,7 +443,7 @@ void OpenGlRenderer::RecreateInputTexture()
 	             input_texture.width,  // width
 	             input_texture.height, // height
 	             0,                    // border (must be always 0)
-	             GL_BGRA,              // pixel data format
+	             UploadPixelFormat,    // pixel data format
 	             GL_UNSIGNED_BYTE,     // pixel data type
 	             nullptr               // pointer to image data
 	);
@@ -462,8 +505,8 @@ void OpenGlRenderer::PrepareFrame()
 		                0, // y offset
 		                input_texture.width,  // width
 		                input_texture.height, // height
-		                GL_BGRA,              // pixel data format
-		                GL_UNSIGNED_INT_8_8_8_8_REV, // pixel data type
+		                UploadPixelFormat,    // pixel data format
+		                UploadPixelType,      // pixel data type
 		                last_framebuf.data() // pointer to image data
 		);
 
@@ -706,6 +749,30 @@ RenderedImage OpenGlRenderer::ReadPixelsPostShader(const DosBox::Rect output_rec
 	// potentially revert to the default 4-byte alignment
 	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 
+#if defined(__ANDROID__)
+	// OpenGL ES only guarantees reading RGBA, so convert to BGR
+	constexpr size_t RgbaBytesPerPixel = 4;
+	constexpr size_t BgrBytesPerPixel  = 3;
+
+	const auto rgba_size = static_cast<size_t>(image.params.width) *
+	                       static_cast<size_t>(image.params.height) *
+	                       RgbaBytesPerPixel;
+	capture_rgba_buf.resize(rgba_size);
+	glReadPixels(iroundf(output_rect_px.x),
+	             iroundf(output_rect_px.y),
+	             image.params.width,
+	             image.params.height,
+	             GL_RGBA,
+	             GL_UNSIGNED_BYTE,
+	             capture_rgba_buf.data());
+
+	for (size_t i = 0, j = 0; i < capture_rgba_buf.size();
+	     i += RgbaBytesPerPixel, j += BgrBytesPerPixel) {
+		image.image_data[j + 0] = capture_rgba_buf[i + 2];
+		image.image_data[j + 1] = capture_rgba_buf[i + 1];
+		image.image_data[j + 2] = capture_rgba_buf[i + 0];
+	}
+#else
 	glReadPixels(iroundf(output_rect_px.x),
 	             iroundf(output_rect_px.y),
 	             image.params.width,
@@ -713,6 +780,7 @@ RenderedImage OpenGlRenderer::ReadPixelsPostShader(const DosBox::Rect output_rec
 	             GL_BGR,
 	             GL_UNSIGNED_BYTE,
 	             image.image_data);
+#endif
 
 	// Restore default
 	glPixelStorei(GL_PACK_ALIGNMENT, 4);

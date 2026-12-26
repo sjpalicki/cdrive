@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default icon for DOS applications without a custom .ico file:
+     a plain 3.5-inch floppy disk badge harmonized with CDrive's cobalt palette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Rounded slate-navy tile -->
+    <path android:pathData="M11,2h26a9,9 0 0,1 9,9v26a9,9 0 0,1 -9,9h-26a9,9 0 0,1 -9,-9v-26a9,9 0 0,1 9,-9z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="46"
+                android:startX="24"
+                android:startY="2"
+                android:type="linear">
+                <item
+                    android:color="#243456"
+                    android:offset="0.0" />
+                <item
+                    android:color="#16213B"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 3.5" floppy body (x=10..38, y=9..39, centered at 24,24 with top-right chamfer) -->
+    <path
+        android:fillColor="#CBD6EB"
+        android:pathData="M12,9h22l4,4v24a2,2 0 0,1 -2,2h-24a2,2 0 0,1 -2,-2v-26a2,2 0 0,1 2,-2z" />
+
+    <!-- Top metal sliding shutter -->
+    <path
+        android:fillColor="#8EA1C4"
+        android:pathData="M15.5,9h15v10a1.5,1.5 0 0,1 -1.5,1.5h-12a1.5,1.5 0 0,1 -1.5,-1.5z" />
+    <!-- Shutter slot -->
+    <path
+        android:fillColor="#243456"
+        android:pathData="M24.5,11.5h3.5v6.5h-3.5z" />
+
+    <!-- Bottom corner write-protect and HD sensor notches -->
+    <path
+        android:fillColor="#243456"
+        android:pathData="M11.6,35.4h1.8v1.8h-1.8zM34.6,35.4h1.8v1.8h-1.8z" />
+
+    <!-- Cobalt top stripe on paper label -->
+    <path
+        android:fillColor="#1E4FD6"
+        android:pathData="M16.5,23.5h15a1.5,1.5 0 0,1 1.5,1.5v2.5h-18v-2.5a1.5,1.5 0 0,1 1.5,-1.5z" />
+
+    <!-- White paper label area -->
+    <path
+        android:fillColor="#F4F7FC"
+        android:pathData="M15,27.5h18v11.5h-18z" />
+
+    <!-- Clean ruled label lines -->
+    <path
+        android:fillColor="#B8C7E0"
+        android:pathData="M17.5,30.2h13v1.1h-13z
+                          M17.5,33.0h13v1.1h-13z
+                          M17.5,35.8h9.5v1.1h-9.5z" />
+</vector>

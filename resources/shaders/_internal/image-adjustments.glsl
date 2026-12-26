@@ -153,7 +153,7 @@ vec3 XYZ_to_Yxy(vec3 XYZ)
 vec3 Yxy_to_XYZ(vec3 Yxy)
 {
 	float Xs  = Yxy.r * (Yxy.g / Yxy.b);
-	float Xsz = (Yxy.r <= 0.0) ? 0 : 1;
+	float Xsz = (Yxy.r <= 0.0) ? 0.0 : 1.0;
 	vec3 XYZ  = vec3(Xsz) * vec3(Xs, Yxy.r, (Xs / Yxy.g) - Xs - Yxy.r);
 
 	return XYZ;

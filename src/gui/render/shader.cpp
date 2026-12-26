@@ -119,6 +119,16 @@ std::optional<GLuint> Shader::BuildShader(const GLenum type,
 		}
 	}
 
+#if defined(__ANDROID__)
+	// The shaders are written for desktop OpenGL 3.3; GLSL ES 3.20 is close
+	// enough with the default precisions set (they use no implicit type
+	// conversions, which only desktop GLSL allows)
+	preamble = "#version 320 es\n"
+	           "precision highp float;\n"
+	           "precision highp int;\n"
+	           "precision highp sampler2D;\n";
+#endif
+
 	constexpr std::string_view VertexDefine   = "#define VERTEX 1\n";
 	constexpr std::string_view FragmentDefine = "#define FRAGMENT 1\n";
 
@@ -227,4 +237,12 @@ void Shader::SetUniform3f(const std::string& name, const float val1,
 	}
 }
 
-#endif
+#else
+
+// Shaders need the OpenGL renderer
+bool Shader::BuildShaderProgram([[maybe_unused]] const std::string& shader_source)
+{
+	return false;
+}
+
+#endif // C_OPENGL

@@ -1,0 +1,182 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The native build gets its dependencies from vcpkg, which needs VCPKG_ROOT
+// (a vcpkg checkout) and ANDROID_NDK_HOME (the NDK below) to be set; see
+// docs/build-android.md. Pure JVM unit tests and lint can run without them.
+def vcpkgRoot = System.getenv("VCPKG_ROOT")
+def ndkHome = System.getenv("ANDROID_NDK_HOME")
+def hasNativeToolchain = (vcpkgRoot != null && !vcpkgRoot.isEmpty()
+        && ndkHome != null && !ndkHome.isEmpty())
+def repoRoot = file("../..")
+
+android {
+    namespace = "io.github.sjpalicki.cdrive"
+    compileSdk = 35
+    if (hasNativeToolchain) {
+        ndkVersion = "28.2.13676358"
+        ndkPath = ndkHome
+    }
+
+    defaultConfig {
+        applicationId = "io.github.sjpalicki.cdrive"
+        minSdk = 29
+        targetSdk = 35
+        // Release builds set these from the tag; see .github/workflows/android.yml
+        versionCode = (project.findProperty("versionCode") ?: "1") as int
+        versionName = project.findProperty("versionName") ?: "0.84.0-alpha"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+        if (hasNativeToolchain) {
+            externalNativeBuild {
+                cmake {
+                    arguments "-DCMAKE_TOOLCHAIN_FILE=${vcpkgRoot}/scripts/buildsystems/vcpkg.cmake",
+                              "-DVCPKG_CHAINLOAD_TOOLCHAIN_FILE=${ndkHome}/build/cmake/android.toolchain.cmake",
+                              "-DVCPKG_TARGET_TRIPLET=arm64-android",
+                              "-DANDROID_PLATFORM=android-29",
+                              // Static, so the file system wrappers (see
+                              // src/platform/android) also cover the C++ file
+                              // streams and std::filesystem
+                              "-DANDROID_STL=c++_static",
+                              "-DIS_PRESET_USED=TRUE",
+                              "-DOPT_TESTS=OFF"
+                    targets "dosbox", "nuked_sc55_clap"
+                }
+            }
+        }
+    }
+
+    if (hasNativeToolchain) {
+        externalNativeBuild {
+            cmake {
+                path "${repoRoot}/CMakeLists.txt"
+                version "3.31.6"
+            }
+        }
+    }
+
+    sourceSets.main {
+        assets.srcDirs += layout.buildDirectory.dir("generated/dosbox-assets")
+    }
+
+    // The default pattern leaves out folders that start with an underscore,
+    // such as DOSBox's "shaders/_internal"
+    androidResources {
+        ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
+    // The release key comes from these environment variables (set from
+    // repository secrets in CI). Without them, release builds are signed
+    // with the debug key so they can still be installed directly.
+    def releaseKeystore = System.getenv("ANDROID_KEYSTORE_FILE")
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    // The instrumented tests (src/androidTest) run against the release build,
+    // so CI tests the APK it ships and builds the native code only once
+    testBuildType = "release"
+
+    buildTypes {
+        release {
+            signingConfig = releaseKeystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Extract the native libraries, so the Nuked SC-55 plugin is a
+            // real file DOSBox can load like on the desktop
+            useLegacyPackaging = true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError = true
+    }
+
+    testOptions {
+        unitTests {
+            // The unit tests (src/test) run on the JVM, where Android's
+            // classes are stubs; let them return defaults instead of throwing
+            returnDefaultValues = true
+            all {
+                testLogging {
+                    events "failed"
+                    exceptionFormat "full"
+                }
+            }
+        }
+    }
+}
+
+// Bundle DOSBox's resources; LauncherActivity extracts them on first start
+def copyResources = tasks.register('copyDosboxResources', Copy) {
+    from "${repoRoot}/resources"
+    into layout.buildDirectory.dir("generated/dosbox-assets/resources")
+}
+
+// Bundle CDrive's license notice and the GPL texts inside the APK
+def copyLicenses = tasks.register('copyLicenses', Copy) {
+    from("${repoRoot}/LICENSE")
+    from("${repoRoot}/licenses") {
+        include 'GPL-3.0.txt', 'GPL-2.0.txt'
+    }
+    into layout.buildDirectory.dir("generated/dosbox-assets/licenses")
+}
+
+tasks.named('preBuild') {
+    dependsOn copyResources, copyLicenses
+}
+
+if (!hasNativeToolchain) {
+    final Set<String> nativePackagingTasks = [
+        'assembleDebug', 'assembleRelease',
+        'packageDebug', 'packageRelease',
+        'installDebug', 'installRelease',
+        'mergeDebugNativeLibs', 'mergeReleaseNativeLibs',
+    ] as Set
+    tasks.configureEach { task ->
+        if (nativePackagingTasks.contains(task.name)) {
+            task.doFirst {
+                throw new GradleException(
+                        "Set VCPKG_ROOT and ANDROID_NDK_HOME to build APKs, see docs/build-android.md")
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.activity:activity:1.10.1'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'androidx.documentfile:documentfile:1.1.0'
+    implementation 'com.google.android.material:material:1.12.0'
+
+    testImplementation 'junit:junit:4.13.2'
+    // The real org.json, which android.jar only has as stubs
+    testImplementation 'org.json:json:20250517'
+
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:rules:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
+}

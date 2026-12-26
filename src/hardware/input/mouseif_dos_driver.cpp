@@ -1527,6 +1527,14 @@ void MOUSEDOS_NotifyMoved(const float x_rel, const float y_rel,
 		    std::lround(pending.y_abs / Epsilon) != std::lround(y_abs / Epsilon)) {
 			event_needed = true;
 		}
+#if defined(__ANDROID__)
+		// The touchpad and the controller stick move a hidden cursor
+		// that stops at the edges of the DOS screen. Games that read
+		// the relative movement only must still get it there.
+		if (x_rel != 0.0f || y_rel != 0.0f) {
+			event_needed = true;
+		}
+#endif
 		// TODO: Consider introducing some kind of sensitivity to avoid
 		// unnecessary events, for example calculated using
 		// 'state.GetMaxPos*()' and 'mouse_shared.resolution_*' values.

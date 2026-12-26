@@ -10,6 +10,10 @@
 #include <cstring>
 #include <fstream>
 
+#if defined(__ANDROID__)
+#include <sys/stat.h>
+#endif
+
 #include "dos/dos.h"
 #include "dos/dos_system.h"
 #include "misc/std_filesystem.h"
@@ -43,8 +47,15 @@ bool check_fseek(const char* module_name, const char* file_description,
 
 bool is_dir(const std_fs::path& path)
 {
+#if defined(__ANDROID__)
+	// Unlike std::filesystem, stat() also handles the virtual paths of
+	// folders picked with the Storage Access Framework
+	struct stat status = {};
+	return stat(path.c_str(), &status) == 0 && S_ISDIR(status.st_mode);
+#else
 	std::error_code ec = {};
 	return std_fs::is_directory(path, ec);
+#endif
 }
 
 bool is_hidden_by_host(const std_fs::path& pathname)

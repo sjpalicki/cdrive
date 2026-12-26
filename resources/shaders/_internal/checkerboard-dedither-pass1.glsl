@@ -76,7 +76,7 @@ void main()
 
 	vec3 color = C;
 
-	if (CD_BLEND_OPTION == 1) {
+	if (CD_BLEND_OPTION == 1.0) {
 		float diff = dot(max(C, max(L, R)) - min(C, min(L, R)), Y);
 
 		diff *= (1.0 - CD_BLEND_LEVEL);

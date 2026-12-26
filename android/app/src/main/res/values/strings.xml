@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CDrive</string>
+
+    <string name="setup_title">Choose your CDrive folder</string>
+    <string name="setup_message">CDrive keeps its settings in a Config folder, your games and programs in an Applications folder, and screenshots and recordings in a Captures folder. Pick or create a folder, for example \"CDrive\" on your internal storage or SD card, and all three are set up for you.</string>
+    <string name="setup_button">Choose folder</string>
+    <string name="root_setup_failed">Couldn\'t set up the folder. Try another one.</string>
+    <string name="unsupported_folder">This location isn\'t supported. Choose a folder on the internal storage or an SD card.</string>
+    <string name="internal_storage">Internal storage</string>
+    <string name="documents_storage">Documents</string>
+    <string name="sd_card">SD card (%1$s)</string>
+
+    <string name="library_empty">No applications yet. Press New to add your first DOS game or program.</string>
+    <string name="new_button">New</string>
+    <string name="settings">Settings</string>
+    <string name="add_game">New application</string>
+    <string name="edit_game">Edit application</string>
+    <string name="edit">Edit</string>
+    <string name="play">Run</string>
+    <string name="delete">Delete</string>
+    <string name="save">Save</string>
+    <string name="choose">Choose</string>
+    <string name="remove">Remove</string>
+    <string name="field_name">Name</string>
+    <string name="field_path">Path (mounted as drive C:)</string>
+    <string name="field_icon">Icon</string>
+    <string name="field_configs">Configs (loaded in this order)</string>
+    <string name="add_configs">Add configs</string>
+    <string name="no_folder_chosen">No folder chosen</string>
+    <string name="no_icon_chosen">Default icon</string>
+    <string name="missing_name">Enter a name</string>
+    <string name="missing_folder">Choose a folder</string>
+    <string name="config_missing">A config file of this application can\'t be read. Edit the application and add it again.</string>
+
+    <string name="settings_dosbox_prompt">Open the DOS prompt</string>
+    <string name="about_message">CDrive is a DOS emulator for Android, built on DOSBox Staging. It is not made or endorsed by the DOSBox Staging team.\n\nCDrive is free software under the GNU General Public License, version 3 or later. DOSBox Staging is free software under version 2 or later of the same license. The source code is at github.com/sjpalicki/cdrive.</string>
+    <string name="about_source">Source code</string>
+    <string name="about_license">License</string>
+    <string name="about_license_title">License</string>
+
+    <string name="menu_keyboard">Show keyboard</string>
+    <string name="menu_pause">Pause</string>
+    <!-- Controller screen -->
+    <string name="controller_title">Controller</string>
+    <string name="controller_joystick">Use the controller as a DOS joystick</string>
+    <string name="controller_joystick_note">Games that support a joystick get the controllers directly, the second controller as joystick 2; the bindings below are off.</string>
+    <string name="controller_bindings">Bindings</string>
+    <string name="controller_speed_title">Stick mouse speed</string>
+    <string name="controller_speed">Stick mouse speed: %1$d%%</string>
+    <string name="controller_speed_help">How fast a stick or the d-pad moves the mouse when bound to mouse movement. Small stick movements give fine control.</string>
+    <string name="controller_reset">Reset to defaults</string>
+    <string name="controller_reset_done">Bindings reset to the defaults</string>
+    <string name="back">Back</string>
+    <string name="choose_key">Choose a key</string>
+    <string name="input_a">A button</string>
+    <string name="input_b">B button</string>
+    <string name="input_x">X button</string>
+    <string name="input_y">Y button</string>
+    <string name="input_dpad">D-pad</string>
+    <string name="input_dpad_up">D-pad up</string>
+    <string name="input_dpad_down">D-pad down</string>
+    <string name="input_dpad_left">D-pad left</string>
+    <string name="input_dpad_right">D-pad right</string>
+    <string name="input_lt_repeat">Left trigger mode</string>
+    <string name="input_rt_repeat">Right trigger mode</string>
+    <string name="input_left_stick">Left stick</string>
+    <string name="input_right_stick">Right stick</string>
+    <string name="input_lb">Left bumper (LB)</string>
+    <string name="input_rb">Right bumper (RB)</string>
+    <string name="input_lt">Left trigger (LT)</string>
+    <string name="input_rt">Right trigger (RT)</string>
+    <string name="input_l3">Left stick press (L3)</string>
+    <string name="input_r3">Right stick press (R3)</string>
+    <string name="input_back">Select / Back</string>
+    <string name="input_start">Start</string>
+    <string name="action_none">Not bound</string>
+    <string name="action_mouse_move">Mouse movement</string>
+    <string name="action_arrows">Arrow keys</string>
+    <string name="action_wasd">W A S D keys</string>
+    <string name="action_separate_buttons">Separate binding for each direction</string>
+    <string name="action_trigger_hold">Held while pressed</string>
+    <string name="action_trigger_repeat">Repeats, faster the further it\'s pressed</string>
+    <string name="action_mouse_left">Left mouse button</string>
+    <string name="action_mouse_right">Right mouse button</string>
+    <string name="action_mouse_middle">Middle mouse button</string>
+    <string name="action_key">%1$s key</string>
+    <string name="action_choose_key">Keyboard key…</string>
+    <string name="settings_controller">Controller</string>
+    <string name="menu_controller">Controller</string>
+    <string name="menu_mapper_advanced">Key mapper (advanced)</string>
+    <string name="menu_back_to_library">Back to the library</string>
+    <string name="menu_quit_app">Quit app</string>
+    <string name="menu_close">Close</string>
+
+    <!-- Settings screen -->
+    <string name="settings_storage">Storage</string>
+    <string name="settings_folder_title">CDrive folder</string>
+    <string name="settings_input">Input</string>
+    <string name="settings_controller_bindings">Buttons and sticks act as keys and the mouse</string>
+    <string name="settings_controller_joystick">Used as a DOS joystick</string>
+    <string name="settings_touch">Touchscreen</string>
+    <string name="touch_touchpad">Touchpad: drag to move the cursor</string>
+    <string name="touch_tablet">Tablet: tap where you want to click</string>
+    <string name="touch_touchpad_description">Touchpad\nDrag anywhere to move the cursor, like on a laptop</string>
+    <string name="touch_tablet_description">Tablet\nThe cursor jumps to your finger; tap where you want to click</string>
+    <string name="settings_mapper_summary">Starts the emulator with its own key mapper open</string>
+    <string name="settings_dosbox">DOS</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="controller_save">Save to file</string>
+    <string name="controller_load">Load from file</string>
+    <string name="controller_saved">Bindings saved</string>
+    <string name="controller_save_failed">Couldn\'t save the bindings</string>
+    <string name="controller_loaded">Bindings loaded</string>
+    <string name="controller_load_failed">This file has no controller bindings</string>
+    <string name="controller_player1">Player 1</string>
+    <string name="controller_player2">Player 2</string>
+    <string name="controller_players_help">The first controller connected is player 1, and the second is player 2. On a handheld, the built-in controller is player 1. Player 2 starts with the same bindings; change them for two-player games that share the keyboard.</string>
+    <string name="settings_keyboard">On-screen keyboard</string>
+    <string name="settings_keyboard_opacity">Opacity: %1$d%%</string>
+    <string name="settings_keyboard_opacity_title">On-screen keyboard opacity</string>
+    <string name="menu_hide_keyboard">Hide keyboard</string>
+    <string name="menu_resume">Resume</string>
+    <string name="menu_screenshot">Take screenshot</string>
+    <string name="menu_screenshot_saved">Saving screenshot to Captures</string>
+    <string name="menu_screenshot_paused">Screenshot queued; resume to save to Captures</string>
+
+    <!-- App editor enhancements -->
+    <string name="clear">Clear</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="field_controller_profile">Controller profile (optional)</string>
+    <string name="controller_profile_global">Use global default</string>
+    <string name="controller_profile_missing">The controller profile of this application can\'t be read. Edit the application and choose it again.</string>
+    <string name="config_already_added">That config file is already in the list</string>
+    <string name="delete_game_title">Delete application?</string>
+    <string name="delete_game_message">Remove \"%1$s\" from the library? Its files on storage won\'t be deleted.</string>
+
+    <!-- Controller screen enhancements -->
+    <string name="controller_detect_button">Press a button</string>
+    <string name="controller_detect_message">Press any button on your controller to select and bind it.</string>
+    <string name="controller_reset_title">Reset bindings?</string>
+    <string name="controller_reset_message">Restore all controller bindings to their defaults?</string>
+    <string name="controller_profile_subtitle">Profile: %1$s</string>
+
+    <!-- Theme selector -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+</resources>
