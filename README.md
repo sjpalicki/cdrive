@@ -66,8 +66,8 @@ Android 10 or later.
 
 ## Download
 
-Signed APKs are on the [Releases][releases] page. Every push to the `dev`
-branch also builds an APK, which you can download from the
+Signed APKs are on the [Releases][releases] page. Every push to `main`
+also builds an APK, which you can download from the
 [Android builds][build-android-ci] workflow runs.
 
 ## Building
@@ -77,8 +77,7 @@ and how releases are made.
 
 ## Branches
 
-- `main`: the release branch of CDrive
-- `dev`: where CDrive is developed
+- `main`: the primary branch of CDrive (changes are merged via pull requests)
 - `upstream`: an unchanged mirror of upstream DOSBox Staging
 
 New upstream releases are merged into CDrive as they come out.
@@ -107,5 +106,5 @@ If you enjoy DOSBox Staging, please consider
 
 [gpl-badge]: https://img.shields.io/badge/license-GPL--3.0--or--later-blue
 [releases]: https://github.com/sjpalicki/cdrive/releases
-[build-android-badge]: https://img.shields.io/github/actions/workflow/status/sjpalicki/cdrive/android.yml?branch=dev&label=Android%20%28arm64%29
-[build-android-ci]: https://github.com/sjpalicki/cdrive/actions/workflows/android.yml?query=branch%3Adev
+[build-android-badge]: https://img.shields.io/github/actions/workflow/status/sjpalicki/cdrive/android.yml?branch=main&label=Android%20%28arm64%29
+[build-android-ci]: https://github.com/sjpalicki/cdrive/actions/workflows/android.yml?query=branch%3Amain
